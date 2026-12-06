@@ -1,0 +1,22 @@
+--!nonstrict
+-- Server entry point. Modules are started from here, in order.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataService = require(script.Parent.Services.DataService)
+local PlotService = require(script.Parent.Services.PlotService)
+local FurnitureService = require(script.Parent.Services.FurnitureService)
+local CoinService = require(script.Parent.Services.CoinService)
+local JobService = require(script.Parent.Services.JobService)
+local LightingService = require(script.Parent.Services.LightingService)
+local CoinPad = require(script.Parent.Services.CoinPad)
+
+LightingService.Init()
+DataService.Init()
+PlotService.Init()
+FurnitureService.Init(DataService, PlotService) -- creates ReplicatedStorage.Remotes
+CoinService.Init(DataService)
+JobService.Init(DataService) -- needs the Notify + CoinCollected remotes from above
+CoinPad.Init(DataService)
+
+print(`[{Config.GameName}] Server started v{Config.Version}`)
