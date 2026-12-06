@@ -17,6 +17,9 @@ local ITEMS = {
 	{ gui = "HousefullAchievements" },
 	{ gui = "HousefullPets" },
 	{ gui = "HousefullSocial" },
+	{ gui = "HousefullWorld", panel = "WorldPanel" },
+	{ gui = "HousefullFacilities", panel = "FacilityPanel" },
+	{ gui = "HousefullBank", panel = "BankPanel" },
 	{ gui = "HousefullSettings"},
 }
 

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
+local UnlockService = require(script.Parent.UnlockService)
 
 local UpgradeService = {}
 
@@ -66,6 +67,10 @@ end
 
 local function onBuy(player: Player, id)
 	if type(id) ~= "string" or tooFast(player) then
+		return
+	end
+	if not UnlockService.IsUnlocked(player, "Upgrades") then
+		notify(player, "Upgrades can't be used yet. Keep playing to unlock it!")
 		return
 	end
 	local def = Upgrades.ById[id]

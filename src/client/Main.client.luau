@@ -43,6 +43,22 @@ UpgradeUI.Init()
 local SettingsUI = require(script.Parent.SettingsUI)
 SettingsUI.Init()
 
+-- Bank (change25): MenuBar se pehle
+local BankUI = require(script.Parent.BankUI)
+BankUI.Init()
+
+-- Facilities (change26): MenuBar se pehle
+local FacilityUI = require(script.Parent.FacilityUI)
+FacilityUI.Init()
+
+-- World (change28): UnlockUI se PEHLE (Map button ko unlock hide kare)
+local WorldUI = require(script.Parent.WorldUI)
+WorldUI.Init()
+
+-- Unlocks (change27): sab menu UIs ke BAAD, MenuBar se pehle
+local UnlockUI = require(script.Parent.UnlockUI)
+UnlockUI.Init()
+
 -- Unified menu bar (change18): sab UIs ke baad init karo
 local MenuBar = require(script.Parent.MenuBar)
 MenuBar.Init()

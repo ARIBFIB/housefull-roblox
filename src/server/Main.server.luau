@@ -52,6 +52,18 @@ UpgradeService.Init(DataService) -- upgrades (change21): speed, magnet, jar, coi
 local HudService = require(script.Parent.Services.HudService)
 HudService.Init(DataService) -- total multiplier attribute for the HUD (change23)
 
+local BankService = require(script.Parent.Services.BankService)
+BankService.Init(DataService) -- bank + loans (change25); StabilityService se pehle
+
+local FacilityService = require(script.Parent.Services.FacilityService)
+FacilityService.Init(DataService) -- production buildings (change26); StabilityService se pehle
+
+local UnlockService = require(script.Parent.Services.UnlockService)
+UnlockService.Init(DataService) -- time-based unlocks (change27); StabilityService se pehle
+
+local WorldService = require(script.Parent.Services.WorldService)
+WorldService.Init(DataService, PlotService) -- open world (change28); StabilityService se pehle
+
 local StabilityService = require(script.Parent.Services.StabilityService)
 StabilityService.Init(DataService) -- settings save + remote monitor (change24); sab services ke BAAD
 
