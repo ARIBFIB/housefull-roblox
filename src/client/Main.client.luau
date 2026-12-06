@@ -35,4 +35,34 @@ PetUI.Init()
 local SocialUI = require(script.Parent.SocialUI)
 SocialUI.Init()
 
+-- Upgrades (change21): MenuBar se pehle
+local UpgradeUI = require(script.Parent.UpgradeUI)
+UpgradeUI.Init()
+
+-- Settings (change20): MenuBar se pehle banana zaroori hai
+local SettingsUI = require(script.Parent.SettingsUI)
+SettingsUI.Init()
+
+-- Unified menu bar (change18): sab UIs ke baad init karo
+local MenuBar = require(script.Parent.MenuBar)
+MenuBar.Init()
+
+-- Button feedback (change19): MenuBar ke baad init karo
+local UIPolish = require(script.Parent.UIPolish)
+UIPolish.Init()
+
+-- Reward feedback (change22): toasts + coin effects
+local Toast = require(script.Parent.Toast)
+Toast.Init()
+local CollectFX = require(script.Parent.CollectFX)
+CollectFX.Init()
+
+-- HUD (change23)
+local HudPanel = require(script.Parent.HudPanel)
+HudPanel.Init()
+
+-- Settings save (change24)
+local SettingsSync = require(script.Parent.SettingsSync)
+SettingsSync.Init()
+
 print(`[{Config.GameName}] Client started v{Config.Version}`)

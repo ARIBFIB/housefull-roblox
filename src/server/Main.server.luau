@@ -46,4 +46,13 @@ LeaderboardService.Init(DataService) -- world leaderboard board
 local SocialService = require(script.Parent.Services.SocialService)
 SocialService.Init(DataService, PlotService) -- visit houses + likes
 
+local UpgradeService = require(script.Parent.Services.UpgradeService)
+UpgradeService.Init(DataService) -- upgrades (change21): speed, magnet, jar, coin bonus
+
+local HudService = require(script.Parent.Services.HudService)
+HudService.Init(DataService) -- total multiplier attribute for the HUD (change23)
+
+local StabilityService = require(script.Parent.Services.StabilityService)
+StabilityService.Init(DataService) -- settings save + remote monitor (change24); sab services ke BAAD
+
 print(`[{Config.GameName}] Server started v{Config.Version}`)

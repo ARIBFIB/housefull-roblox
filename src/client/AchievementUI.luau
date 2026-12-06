@@ -220,6 +220,9 @@ function AchievementUI.Init()
 	end
 
 	local open = false
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		open = panel.Visible
+	end)
 	local function setOpen(value: boolean)
 		open = value
 		panel.Visible = value
@@ -232,7 +235,7 @@ function AchievementUI.Init()
 
 	stateRemote.OnClientEvent:Connect(render)
 	toggle.Activated:Connect(function()
-		setOpen(not open)
+		setOpen(not panel.Visible)
 	end)
 	close.Activated:Connect(function()
 		setOpen(false)

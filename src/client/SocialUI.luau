@@ -170,6 +170,9 @@ function SocialUI.Init()
 	stateRemote.OnClientEvent:Connect(render)
 
 	local open = false
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		open = panel.Visible
+	end)
 	local function setOpen(value: boolean)
 		open = value
 		panel.Visible = value
@@ -189,7 +192,7 @@ function SocialUI.Init()
 		end
 	end
 	toggle.Activated:Connect(function()
-		setOpen(not open)
+		setOpen(not panel.Visible)
 	end)
 	close.Activated:Connect(function()
 		setOpen(false)

@@ -154,7 +154,7 @@ function ShopUI.Init()
 		toastToken += 1
 		local mine = toastToken
 		toast.Text = tostring(text)
-		toast.Visible = true
+		toast.Visible = false -- change22: ab Toast.luau notifications dikhata hai
 		task.delay(2.5, function()
 			if toastToken == mine then
 				toast.Visible = false

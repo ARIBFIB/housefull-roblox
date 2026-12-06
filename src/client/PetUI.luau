@@ -428,6 +428,9 @@ function PetUI.Init()
 	end)
 
 	local open = false
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		open = panel.Visible
+	end)
 	local function setOpen(value: boolean)
 		open = value
 		panel.Visible = value
@@ -438,7 +441,7 @@ function PetUI.Init()
 		end
 	end
 	toggle.Activated:Connect(function()
-		setOpen(not open)
+		setOpen(not panel.Visible)
 	end)
 	close.Activated:Connect(function()
 		setOpen(false)

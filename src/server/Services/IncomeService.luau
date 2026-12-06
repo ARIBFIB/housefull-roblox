@@ -33,7 +33,7 @@ end
 
 -- How many coins the jar can hold.
 local function jarCap(data, rate: number): number
-	return rate * Progression.LevelDef(data.HouseLevel).JarHours * 3600
+	return rate * (Progression.LevelDef(data.HouseLevel).JarHours + 0.5 * ((type(data.Upgrades) == "table" and tonumber(data.Upgrades.Jar)) or 0)) * 3600
 end
 
 -- Moves the jar contents into the wallet. Returns coins gained (after the multiplier).

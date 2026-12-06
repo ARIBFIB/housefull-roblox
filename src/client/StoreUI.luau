@@ -73,6 +73,7 @@ function StoreUI.Init()
 	strip.BackgroundColor3 = Color3.fromRGB(28, 30, 38)
 	strip.BackgroundTransparency = 0.15
 	strip.Parent = gui
+	strip.Visible = false -- change23: ab HudPanel ye sab dikhata hai
 	corner(strip, 10)
 
 	local gemsLabel = makeLabel(strip, "Gems: 0", 17, Color3.fromRGB(120, 220, 255), true)

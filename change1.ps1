@@ -1,20 +1,26 @@
 <#
- change17.ps1 - Housefull : Module 9 - Social (visit houses + likes)
- Run from the project folder:
-   .\change17.ps1
+ change24.ps1 - Housefull : Module 16 - Stability (session lock, save queue, settings save, spam monitor)
+ Project folder se run karo:
+   .\change24.ps1
 
- What it does (no backups are made):
-   1. src/server/Services/SocialService.luau - visit another player's house, go home, like houses
-                                               (server validated, cooldowns, daily like limits)
-   2. src/client/SocialUI.luau               - "Visit" button + player list with Visit / Like buttons
-   3. A floating "Likes: N" tag above every house (updates live)
-   4. Wires both into Main.server / Main.client, version 0.17.0
+ Ye kya karta hai (koi backup nahi banta):
+   1. src/server/Services/DataService.luau - DOBARA likhi gayi (saari purani functions waisi hi, API same):
+        - SESSION LOCK: ek player ka data ek hi server par chalta hai (UpdateAsync). Dusre server ka lock
+          taaza ho to load 5 sec ke gap se ~45 sec tak intezaar, phir friendly message ke saath Kick (progress safe).
+        - SAVE QUEUE: ek player ki saves ek-ek karke, kam az kam 6 sec ke gap se (Roblox ki per-key limit);
+          jaldi jaldi aati saves ek me mil jaati hain (coalesce). Return value pehle jaisi (true/false).
+        - Player jaate waqt lock release; server band hone par sab ka parallel save (max 25 sec intezaar).
+        - Guards: NaN/inf/negative amounts se coins ya gems kharab nahi ho sakte (TrySpend negative = false).
+        - Coins aur Gems kabhi negative nahi hote (pehle bhi nahi hote the, ab AddGems/TrySpend bhi pakke).
+   2. src/server/Services/StabilityService.luau - NAYA:
+        - Settings (Sound/Music on-off) ab SAVE hoti hain aur rejoin par wapas aati hain.
+        - Remote spam monitor: har RemoteEvent par per-player ginti. 10 sec me 150+ calls = warn log,
+          1200+ = Kick. Last 50 events StabilityService.GetLog() me.
+   3. src/client/SettingsSync.luau - NAYA: settings server se sync.
+   4. SettingsUI me chhota patch (server state aane par ON/OFF text update), Main wiring, Config 0.24.0.
 
- Rules (kid-safe, hard to farm):
-   - You can like another player's house once per day (UTC), never your own.
-   - Liking gives YOU a small reward, only for the first 5 likes each day. The receiver gets the like count.
-   - Visiting only teleports you next to their plot; nothing can be changed on someone else's plot.
- Safe to run twice.
+ Zaroori: DataService badalta hai, isliye pehle Studio me test karo, phir publish.
+ Do baar run karna safe hai.
 #>
 
 $ErrorActionPreference = 'Continue'
@@ -28,6 +34,13 @@ function Warn($m) { Write-Host "[WARN] $m" -ForegroundColor Yellow }
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
+foreach ($need in 'src/server/Services/DataService.luau','src/client/SettingsUI.luau','src/server/Services/HudService.luau') {
+    if (-not (Test-Path (Join-Path $Root $need))) {
+        Warn "$need nahi mila. Pehle change18-23 chalao, aur script Housefull folder se chalao."
+        return
+    }
+}
+
 function Write-ProjectFile([string]$RelPath, [string]$Content) {
     $full = Join-Path $Root $RelPath
     $dir = Split-Path $full -Parent
@@ -36,231 +49,546 @@ function Write-ProjectFile([string]$RelPath, [string]$Content) {
     Ok "Wrote: $RelPath"
 }
 
-function Add-BeforePrint([string]$RelPath, [string]$Marker, [string]$Block) {
+function Patch-ProjectFile([string]$RelPath, [scriptblock]$Transform) {
     $full = Join-Path $Root $RelPath
-    if (-not (Test-Path $full)) { Warn "Missing: $RelPath (skipped)"; return }
-    $text = [System.IO.File]::ReadAllText($full)
-    if ($text.Contains($Marker)) { Info "Already wired: $RelPath"; return }
-    $nl = "`n"
-    if ($text.Contains("`r`n")) { $nl = "`r`n" }
-    $blockText = ($Block.Trim("`r","`n") -replace "`r?`n", $nl) + $nl + $nl
-    $m = [regex]::Match($text, '(?m)^print\(')
-    if ($m.Success) {
-        $text = $text.Insert($m.Index, $blockText)
+    if (-not (Test-Path $full)) { Warn "Missing: $RelPath (skip)"; return }
+    $old = [System.IO.File]::ReadAllText($full).Replace("`r`n","`n")
+    $new = & $Transform $old
+    if ($new -ne $old) {
+        [System.IO.File]::WriteAllText($full, $new, $Utf8NoBom)
+        Ok "Patched: $RelPath"
     } else {
-        $text = $text.TrimEnd() + $nl + $nl + $blockText
+        Info "Already up to date: $RelPath"
     }
-    [System.IO.File]::WriteAllText($full, $text, $Utf8NoBom)
-    Ok "Wired: $RelPath"
 }
 
 # ---------------------------------------------------------------
-Info "Step 1/4: SocialService.luau"
+# 1. DataService (rewrite, with safety check)
+# ---------------------------------------------------------------
+Info "Step 1/7: DataService (session lock + save queue)"
 
-Write-ProjectFile 'src/server/Services/SocialService.luau' @'
+$dataPath = Join-Path $Root 'src/server/Services/DataService.luau'
+$current = [System.IO.File]::ReadAllText($dataPath)
+
+$dataService = @'
 --!nonstrict
--- SocialService: visit other players' houses, like them, show a "Likes" tag above each house.
--- Data lives in data.Social = { Likes = received, Day = utc day, Given = { userId strings liked today } }.
+-- DataService: loads and saves per-player data, keeps leaderstats and replicated attributes in sync.
+-- Works in Studio even if DataStore access is off (falls back to defaults, no saving).
+-- Economy v2: Coins (earned, multiplied) + Gems (premium) + boost timer + purchase receipts.
+-- change24: SESSION LOCK (ek player = ek server), SAVE QUEUE (ek ek karke, min gap), safer number guards.
 
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Progression = require(ReplicatedStorage.Shared.Progression)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 
-local SocialService = {}
+local DataService = {}
 
-local DAY = 86400
-local LIKE_REWARD = 5 -- coins for the person who likes
-local LIKE_REWARD_LIMIT = 5 -- rewarded likes per day
-local ACTION_COOLDOWN = 1.5
+local MAX_RECEIPTS = 100
+local LOCK_TIMEOUT = 90 -- sec: is se purana lock "mara hua" maana jata hai (crash ke baad)
+local LOAD_ATTEMPTS = 10 -- lock mile to 5 sec ke gap se (~45 sec)
+local LOCK_RETRY_WAIT = 5
+local MIN_SAVE_GAP = 6 -- sec, Roblox ki per-key write limit ke liye
+local SHUTDOWN_WAIT = 25
 
-local DataService
-local PlotService
-local remotes
-local lastAction = {}
-
-local function today(): number
-	return math.floor(os.time() / DAY)
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[DataService] DataStore unavailable: " .. tostring(result))
+	end
 end
 
-local function record(player: Player)
+local cache = {} -- [Player] = data table (only exists once data is ready)
+local loaded = {} -- [Player] = true when real data was loaded (safe to save)
+local loadedCallbacks = {}
+local multiplierProvider = function(_player)
+	return 1
+end
+
+-- Save queue state
+local saving = {} -- [Player] = true jab tak ek save chal rahi ho
+local lastStart = {} -- [Player] = os.clock() jab akhri save shuru hui
+local lastOk = {} -- [Player] = akhri save kamyab thi ya nahi
+local lastWrite = {} -- [Player] = os.clock() akhri write attempt
+
+local function defaultData()
+	return {
+		Coins = Config.StartingCoins,
+		Gems = 0, -- premium currency
+		BoostUntil = 0, -- os.time() when the coin boost ends
+		Receipts = {}, -- last developer-product purchase ids (prevents double grants)
+		HouseLevel = 1, -- house upgrade tier (see Progression.luau)
+		Rebirths = 0, -- times moved to a new neighborhood (permanent coin bonus)
+		JarCoins = 0, -- passive income waiting in the Income Jar
+		LastSeen = 0, -- os.time() of the last income tick (offline earnings)
+		Inventory = {}, -- [furnitureId] = count (owned, not placed)
+		Placed = {}, -- array of { Id, X, Z, Rot } relative to plot floor center
+	}
+end
+
+local function reconcile(data)
+	for key, value in defaultData() do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	return data
+end
+
+local function keyFor(player: Player)
+	return "Player_" .. player.UserId
+end
+
+-- Kya ye record kisi DOOSRE server ke taaza lock me hai?
+local function lockedByOther(record): boolean
+	return type(record) == "table"
+		and record.SessionJobId ~= nil
+		and record.SessionJobId ~= game.JobId
+		and os.time() - (tonumber(record.SessionTime) or 0) < LOCK_TIMEOUT
+end
+
+local function badNumber(n): boolean
+	return type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge
+end
+
+-- Returns data, ok, lockedOut
+local function loadData(player: Player)
+	if not store then
+		return defaultData(), false, false
+	end
+	local lockedOut = false
+	for attempt = 1, LOAD_ATTEMPTS do
+		local blocked = false
+		local ok, result = pcall(function()
+			return store:UpdateAsync(keyFor(player), function(old)
+				if old ~= nil and type(old) ~= "table" then
+					old = {}
+				end
+				old = old or {}
+				if lockedByOther(old) then
+					blocked = true
+					return nil -- cancel: kuch likhna nahi
+				end
+				blocked = false
+				old.SessionJobId = game.JobId
+				old.SessionTime = os.time()
+				return old
+			end)
+		end)
+		if ok and blocked then
+			lockedOut = true
+			warn(`[DataService] {player.Name}: data dusre server par locked (try {attempt}/{LOAD_ATTEMPTS})`)
+			task.wait(LOCK_RETRY_WAIT)
+		elseif ok and type(result) == "table" then
+			return reconcile(result), true, false
+		else
+			lockedOut = false
+			warn(`[DataService] Load failed for {player.Name} (try {attempt}): {result}`)
+			if attempt >= Config.SaveRetries then
+				break
+			end
+			task.wait(2)
+		end
+		if not player.Parent then
+			break
+		end
+	end
+	if lockedOut then
+		return nil, false, true
+	end
+	return defaultData(), false, false
+end
+
+-- releaseLock = true: player ja raha hai / server band ho raha hai
+function DataService.Save(player: Player, releaseLock: boolean?)
+	if not store or not cache[player] or not loaded[player] then
+		return false
+	end
+	local called = os.clock()
+
+	-- Apni baari ka intezaar (ek player ki ek hi save ek waqt me)
+	local waited = 0
+	while saving[player] do
+		task.wait(0.1)
+		waited += 0.1
+		if waited > 30 then
+			return false
+		end
+	end
+	local data = cache[player]
+	if not data or not loaded[player] then
+		return false
+	end
+
+	-- Jo save hamare call ke BAAD shuru hui wo hamara data bhi le gayi: dobara likhne ki zaroorat nahi
+	if not releaseLock and lastOk[player] and lastStart[player] and lastStart[player] >= called then
+		return true
+	end
+
+	saving[player] = true
+	local success = false
+
+	-- Per-key write gap
+	local gap = MIN_SAVE_GAP - (os.clock() - (lastWrite[player] or -math.huge))
+	if gap > 0 then
+		task.wait(gap)
+	end
+	lastStart[player] = os.clock()
+
+	local lostLock = false
+	for attempt = 1, Config.SaveRetries do
+		lastWrite[player] = os.clock()
+		local ok, err = pcall(function()
+			store:UpdateAsync(keyFor(player), function(old)
+				if lockedByOther(old) then
+					lostLock = true
+					return nil -- kisi aur server ne data le liya: overwrite nahi karna
+				end
+				local out = table.clone(cache[player] or data)
+				if releaseLock then
+					out.SessionJobId = nil
+					out.SessionTime = nil
+				else
+					out.SessionJobId = game.JobId
+					out.SessionTime = os.time()
+				end
+				return out
+			end)
+		end)
+		if ok then
+			success = not lostLock
+			break
+		end
+		warn(`[DataService] Save failed for {player.Name} (try {attempt}): {err}`)
+		task.wait(2)
+	end
+
+	lastOk[player] = success
+	saving[player] = nil
+
+	if lostLock then
+		warn(`[DataService] {player.Name}: lock kho gaya - save band, player ko kick kiya ja raha hai`)
+		loaded[player] = false
+		if player.Parent then
+			player:Kick("Your game session ended on this server. Please rejoin.")
+		end
+	end
+	return success
+end
+
+-- Pushes coins to leaderstats and gems / boost timer to attributes (the client UI reads those).
+local function updateLeaderstats(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		local coins = stats:FindFirstChild("Coins")
+		if coins then
+			coins.Value = data.Coins
+		end
+	end
+	player:SetAttribute("Gems", data.Gems)
+	player:SetAttribute("BoostUntil", data.BoostUntil)
+end
+
+function DataService.GetData(player: Player)
+	return cache[player]
+end
+
+-- Calls fn(player) whenever a player's data becomes ready (and for players already ready).
+function DataService.OnLoaded(fn)
+	table.insert(loadedCallbacks, fn)
+	for player in cache do
+		task.spawn(fn, player)
+	end
+end
+
+-- MonetizationService registers the function that returns the coin multiplier for a player.
+function DataService.SetMultiplierProvider(fn)
+	multiplierProvider = fn
+end
+
+function DataService.GetMultiplier(player: Player): number
+	local ok, value = pcall(multiplierProvider, player)
+	if ok and type(value) == "number" and value >= 1 then
+		return value
+	end
+	return 1
+end
+
+function DataService.GetCoins(player: Player): number
+	local data = cache[player]
+	return data and data.Coins or 0
+end
+
+-- Adds coins. Earned coins are multiplied; pass raw = true for purchased coins / refunds.
+-- Returns how many coins were really added (so popups can show the boosted amount).
+function DataService.AddCoins(player: Player, amount: number, raw: boolean?): number
+	local data = cache[player]
+	if not data or badNumber(amount) then
+		return 0
+	end
+	local gained = amount
+	if amount > 0 and not raw then
+		gained = math.max(1, math.floor(amount * DataService.GetMultiplier(player) + 0.5))
+	end
+	data.Coins = math.max(0, data.Coins + gained)
+	updateLeaderstats(player)
+	return gained
+end
+
+function DataService.TrySpend(player: Player, amount: number): boolean
+	local data = cache[player]
+	if not data or badNumber(amount) or amount < 0 or data.Coins < amount then
+		return false
+	end
+	data.Coins -= amount
+	updateLeaderstats(player)
+	return true
+end
+
+function DataService.GetGems(player: Player): number
+	local data = cache[player]
+	return data and data.Gems or 0
+end
+
+function DataService.AddGems(player: Player, amount: number)
+	local data = cache[player]
+	if not data or badNumber(amount) then
+		return
+	end
+	data.Gems = math.max(0, data.Gems + math.floor(amount))
+	updateLeaderstats(player)
+end
+
+function DataService.TrySpendGems(player: Player, amount: number): boolean
+	local data = cache[player]
+	if not data or badNumber(amount) or amount < 0 or data.Gems < amount then
+		return false
+	end
+	data.Gems -= amount
+	updateLeaderstats(player)
+	return true
+end
+
+-- Extends the coin boost. Time stacks, capped by Monetization.MaxBoostMinutes.
+function DataService.AddBoostSeconds(player: Player, seconds: number)
+	local data = cache[player]
+	if not data or badNumber(seconds) then
+		return
+	end
+	local now = os.time()
+	local start = math.max(data.BoostUntil, now)
+	data.BoostUntil = math.min(start + seconds, now + Monetization.MaxBoostMinutes * 60)
+	updateLeaderstats(player)
+end
+
+function DataService.HasReceipt(player: Player, id: string): boolean
+	local data = cache[player]
+	return data ~= nil and table.find(data.Receipts, id) ~= nil
+end
+
+function DataService.AddReceipt(player: Player, id: string)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	table.insert(data.Receipts, id)
+	while #data.Receipts > MAX_RECEIPTS do
+		table.remove(data.Receipts, 1)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = 0
+	coins.Parent = leaderstats
+
+	local data, ok, lockedOut = loadData(player)
+	if not player.Parent then
+		return -- left while loading
+	end
+	if lockedOut then
+		player:Kick("Your progress is still being saved on another server. Please wait a minute and rejoin.")
+		return
+	end
+	cache[player] = data
+	loaded[player] = ok
+	updateLeaderstats(player)
+
+	for _, fn in loadedCallbacks do
+		task.spawn(fn, player)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	DataService.Save(player, true) -- save + lock release
+	cache[player] = nil
+	loaded[player] = nil
+	saving[player] = nil
+	lastStart[player] = nil
+	lastOk[player] = nil
+	lastWrite[player] = nil
+end
+
+function DataService.Init()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Autosave (sab ek saath nahi, thoda failake)
+	task.spawn(function()
+		while true do
+			task.wait(Config.AutosaveSeconds)
+			for _, player in Players:GetPlayers() do
+				task.spawn(DataService.Save, player)
+				task.wait(0.2)
+			end
+		end
+	end)
+
+	-- Server band hone par sab ka parallel save + lock release
+	game:BindToClose(function()
+		local pending = 0
+		for _, player in Players:GetPlayers() do
+			pending += 1
+			task.spawn(function()
+				DataService.Save(player, true)
+				pending -= 1
+			end)
+		end
+		local waited = 0
+		while pending > 0 and waited < SHUTDOWN_WAIT do
+			task.wait(0.25)
+			waited += 0.25
+		end
+	end)
+end
+
+return DataService
+'@
+
+if ($current.Contains('change24: SESSION LOCK')) {
+    Info "DataService already up to date"
+} elseif (-not ($current.Contains('function DataService.SetMultiplierProvider') -and $current.Contains('Receipts'))) {
+    Warn "DataService.luau ka structure alag hai (kisi ne badla hai). Ise overwrite nahi kiya. Mujhe file bhejo, main patch banata hoon."
+} else {
+    Write-ProjectFile 'src/server/Services/DataService.luau' $dataService
+}
+
+# ---------------------------------------------------------------
+# 2. StabilityService
+# ---------------------------------------------------------------
+Info "Step 2/7: StabilityService (settings save + remote monitor)"
+$stability = @'
+--!nonstrict
+-- StabilityService (change24):
+--   1. Settings (Sound / Music) ko player data me save karta hai (data.Settings).
+--   2. Remote spam monitor: har RemoteEvent par per-player ginti. Warn log + extreme par Kick.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local StabilityService = {}
+
+local WINDOW = 10 -- seconds
+local WARN_LIMIT = 150 -- calls per WINDOW
+local KICK_LIMIT = 1200
+local LOG_SIZE = 50
+
+local DataService
+local remotes
+local counts = {} -- [Player] = { t, n, warned }
+local lastSettings = {} -- [Player] = os.clock()
+local log = {}
+
+local function addLog(text: string)
+	warn("[Security] " .. text)
+	table.insert(log, `{os.date("!%H:%M:%S")} {text}`)
+	while #log > LOG_SIZE do
+		table.remove(log, 1)
+	end
+end
+
+function StabilityService.GetLog()
+	return table.clone(log)
+end
+
+-- ---------------------------------------------------------------
+-- Remote monitor
+-- ---------------------------------------------------------------
+local function record(player: Player, remoteName: string)
+	local now = os.clock()
+	local c = counts[player]
+	if not c or now - c.t > WINDOW then
+		counts[player] = { t = now, n = 1, warned = false }
+		return
+	end
+	c.n += 1
+	if c.n > KICK_LIMIT then
+		addLog(`{player.Name} kicked: {c.n} remote calls in {WINDOW}s (last: {remoteName})`)
+		player:Kick("Too many requests. Please rejoin.")
+	elseif c.n > WARN_LIMIT and not c.warned then
+		c.warned = true
+		addLog(`{player.Name} sent {c.n} remote calls in {WINDOW}s (last: {remoteName})`)
+	end
+end
+
+local function watch(remote)
+	if remote:IsA("RemoteEvent") then
+		remote.OnServerEvent:Connect(function(player)
+			record(player, remote.Name)
+		end)
+	end
+end
+
+-- ---------------------------------------------------------------
+-- Settings
+-- ---------------------------------------------------------------
+local SETTING_NAMES = { "SfxOff", "MusicOff" }
+
+local function settingsRecord(player: Player)
 	local data = DataService.GetData(player)
 	if not data then
 		return nil
 	end
-	local rec = data.Social
-	if type(rec) ~= "table" then
-		rec = { Likes = 0, Day = 0, Given = {} }
-		data.Social = rec
+	if type(data.Settings) ~= "table" then
+		data.Settings = {}
 	end
-	rec.Likes = tonumber(rec.Likes) or 0
-	if type(rec.Given) ~= "table" then
-		rec.Given = {}
+	for _, name in SETTING_NAMES do
+		data.Settings[name] = data.Settings[name] == true
 	end
-	if rec.Day ~= today() then
-		rec.Day = today()
-		rec.Given = {}
-	end
-	return rec
+	return data.Settings
 end
 
-local function notify(player: Player, text: string)
-	if remotes:FindFirstChild("Notify") then
-		remotes.Notify:FireClient(player, text)
+local function pushSettings(player: Player)
+	local rec = settingsRecord(player)
+	if rec then
+		remotes.SettingsState:FireClient(player, { SfxOff = rec.SfxOff, MusicOff = rec.MusicOff })
 	end
 end
 
-local function tooFast(player: Player): boolean
-	local now = os.clock()
-	if lastAction[player] and now - lastAction[player] < ACTION_COOLDOWN then
-		return true
-	end
-	lastAction[player] = now
-	return false
-end
-
--- "Likes: N" billboard above the player's plot
-local function updateTag(player: Player)
-	local rec = record(player)
-	local plot = PlotService.GetPlot(player)
-	local floor = plot and plot:FindFirstChild("Floor")
-	if not rec or not floor then
-		return
-	end
-	local tag = floor:FindFirstChild("LikesTag")
-	if not tag then
-		tag = Instance.new("BillboardGui")
-		tag.Name = "LikesTag"
-		tag.Adornee = floor
-		tag.Size = UDim2.fromOffset(170, 38)
-		tag.StudsOffset = Vector3.new(0, 16, 0)
-		tag.AlwaysOnTop = true
-		tag.MaxDistance = 140
-		tag.Parent = floor
-
-		local text = Instance.new("TextLabel")
-		text.Name = "Text"
-		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
-		text.BackgroundTransparency = 0.2
-		text.TextColor3 = Color3.fromRGB(255, 120, 150)
-		text.Font = Enum.Font.GothamBold
-		text.TextSize = 20
-		text.Parent = tag
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 10)
-		c.Parent = text
-	end
-	tag.Text.Text = `Likes: {rec.Likes}`
-end
-
-local function push(player: Player)
-	local me = record(player)
-	if not me then
-		return
-	end
-	local list = {}
-	for _, other in Players:GetPlayers() do
-		if other ~= player then
-			local data = DataService.GetData(other)
-			local rec = data and record(other)
-			if rec then
-				table.insert(list, {
-					UserId = other.UserId,
-					Name = other.Name,
-					Likes = rec.Likes,
-					House = Progression.LevelDef(data.HouseLevel).Name,
-					Liked = table.find(me.Given, tostring(other.UserId)) ~= nil,
-				})
-			end
-		end
-	end
-	table.sort(list, function(a, b)
-		return a.Likes > b.Likes
-	end)
-	remotes.SocialState:FireClient(player, { Players = list, MyLikes = me.Likes })
-end
-
-local function teleportNextTo(player: Player, target: Player): boolean
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local plot = PlotService.GetPlot(target)
-	local floor = plot and plot:FindFirstChild("Floor")
-	if not root or not floor then
-		return false
-	end
-	local position = floor.Position + Vector3.new(0, 5, Config.PlotSize / 2 + 6)
-	character:PivotTo(CFrame.lookAt(position, Vector3.new(floor.Position.X, position.Y, floor.Position.Z)))
-	return true
-end
-
-local function onVisit(player: Player, userId)
-	if typeof(userId) ~= "number" or tooFast(player) then
-		return
-	end
-	if userId == 0 or userId == player.UserId then
-		if teleportNextTo(player, player) then
-			notify(player, "Welcome home!")
-		end
-		return
-	end
-	local target = Players:GetPlayerByUserId(userId)
-	if not target or not DataService.GetData(target) then
-		notify(player, "That player is not here anymore.")
-		return
-	end
-	if teleportNextTo(player, target) then
-		notify(player, `Visiting {target.Name}'s house. You can like it from the Visit menu!`)
-	else
-		notify(player, `{target.Name}'s house is not ready yet.`)
-	end
-end
-
-local function onLike(player: Player, userId)
-	if typeof(userId) ~= "number" or tooFast(player) then
-		return
-	end
-	if userId == player.UserId then
-		notify(player, "You cannot like your own house.")
-		return
-	end
-	local target = Players:GetPlayerByUserId(userId)
-	local me = record(player)
-	local them = target and record(target)
-	if not me or not them then
-		return
-	end
-	local key = tostring(userId)
-	if table.find(me.Given, key) then
-		notify(player, "You already liked this house today. Come back tomorrow!")
-		return
-	end
-
-	table.insert(me.Given, key)
-	them.Likes += 1
-
-	if #me.Given <= LIKE_REWARD_LIMIT then
-		DataService.AddCoins(player, LIKE_REWARD, true)
-		notify(player, `You liked {target.Name}'s house! +{LIKE_REWARD} coins`)
-	else
-		notify(player, `You liked {target.Name}'s house!`)
-	end
-	notify(target, `{player.Name} liked your house! You have {them.Likes} likes.`)
-
-	updateTag(target)
-	push(player)
-	push(target)
-	task.spawn(DataService.Save, target)
-	task.spawn(DataService.Save, player)
-end
-
-function SocialService.Init(dataService, plotService)
+function StabilityService.Init(dataService)
 	DataService = dataService
-	PlotService = plotService
 	remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-	for _, name in { "SocialState", "SocialRequest", "SocialVisit", "SocialLike" } do
+	for _, name in { "SettingsState", "SettingsSave", "SettingsRequest" } do
 		if not remotes:FindFirstChild(name) then
 			local remote = Instance.new("RemoteEvent")
 			remote.Name = name
@@ -268,269 +596,150 @@ function SocialService.Init(dataService, plotService)
 		end
 	end
 
-	remotes.SocialVisit.OnServerEvent:Connect(onVisit)
-	remotes.SocialLike.OnServerEvent:Connect(onLike)
-	remotes.SocialRequest.OnServerEvent:Connect(function(player)
-		if not tooFast(player) then
-			push(player)
+	remotes.SettingsSave.OnServerEvent:Connect(function(player, payload)
+		if type(payload) ~= "table" then
+			return
+		end
+		local now = os.clock()
+		if lastSettings[player] and now - lastSettings[player] < 0.5 then
+			return
+		end
+		lastSettings[player] = now
+		local rec = settingsRecord(player)
+		if not rec then
+			return
+		end
+		for _, name in SETTING_NAMES do
+			rec[name] = payload[name] == true
 		end
 	end)
+	remotes.SettingsRequest.OnServerEvent:Connect(pushSettings)
+	DataService.OnLoaded(pushSettings)
 
-	DataService.OnLoaded(function(player)
-		-- the plot can be assigned a moment after the data loads
-		for _ = 1, 50 do
-			if not player.Parent or PlotService.GetPlot(player) then
-				break
-			end
-			task.wait(0.2)
-		end
-		if player.Parent then
-			updateTag(player)
-		end
-	end)
+	-- Monitor
+	for _, child in remotes:GetChildren() do
+		watch(child)
+	end
+	remotes.ChildAdded:Connect(watch)
 
 	Players.PlayerRemoving:Connect(function(player)
-		lastAction[player] = nil
+		counts[player] = nil
+		lastSettings[player] = nil
 	end)
 end
 
-return SocialService
+return StabilityService
 '@
+Write-ProjectFile 'src/server/Services/StabilityService.luau' $stability
 
 # ---------------------------------------------------------------
-Info "Step 2/4: SocialUI.luau"
-
-Write-ProjectFile 'src/client/SocialUI.luau' @'
+# 3. SettingsSync (client)
+# ---------------------------------------------------------------
+Info "Step 3/7: SettingsSync (client)"
+$sync = @'
 --!nonstrict
--- SocialUI: "Visit" button + list of players in the server with Visit and Like buttons.
+-- SettingsSync (change24): Sound / Music settings server se lo, badalne par server ko bhejo (save hoti hain).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
-local SocialUI = {}
+local SettingsSync = {}
 
-local GOLD = Color3.fromRGB(255, 190, 50)
-local GREEN = Color3.fromRGB(80, 200, 110)
-local PINK = Color3.fromRGB(255, 120, 150)
-local GREY = Color3.fromRGB(90, 90, 100)
-local CARD = Color3.fromRGB(32, 34, 44)
+local NAMES = { "SfxOff", "MusicOff" }
 
-local function corner(inst: Instance, radius: number?)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 8)
-	c.Parent = inst
-end
-
-local function label(parent: Instance, text: string, size: number, color: Color3, font: Enum.Font?)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.Font = font or Enum.Font.GothamBold
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Parent = parent
-	return l
-end
-
-local function button(parent: Instance, text: string, color: Color3, size: number?)
-	local b = Instance.new("TextButton")
-	b.Text = text
-	b.BackgroundColor3 = color
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = size or 14
-	b.TextColor3 = Color3.fromRGB(20, 20, 20)
-	b.Parent = parent
-	corner(b, 8)
-	return b
-end
-
-function SocialUI.Init()
+function SettingsSync.Init()
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local stateRemote = remotes:WaitForChild("SocialState")
-	local requestRemote = remotes:WaitForChild("SocialRequest")
-	local visitRemote = remotes:WaitForChild("SocialVisit")
-	local likeRemote = remotes:WaitForChild("SocialLike")
+	local stateRemote = remotes:WaitForChild("SettingsState")
+	local saveRemote = remotes:WaitForChild("SettingsSave")
+	local requestRemote = remotes:WaitForChild("SettingsRequest")
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "HousefullSocial"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 6
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local applying = false
+	local token = 0
 
-	local toggle = button(gui, "Visit", Color3.fromRGB(110, 210, 200))
-	toggle.Position = UDim2.fromOffset(16, 230)
-	toggle.Size = UDim2.fromOffset(110, 40)
-
-	local panel = Instance.new("Frame")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(440, 400)
-	panel.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, 14)
-
-	local scale = Instance.new("UIScale")
-	scale.Parent = panel
-	local baseScale = 1
-	local function fit()
-		local view = workspace.CurrentCamera.ViewportSize
-		baseScale = math.clamp(math.min(view.X / 480, view.Y / 440), 0.5, 1)
-		scale.Scale = baseScale
-	end
-	fit()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-
-	local title = label(panel, "Visit Houses", 22, Color3.new(1, 1, 1))
-	title.Position = UDim2.fromOffset(16, 10)
-	title.Size = UDim2.fromOffset(240, 30)
-
-	local mine = label(panel, "", 14, PINK)
-	mine.Position = UDim2.fromOffset(16, 40)
-	mine.Size = UDim2.fromOffset(240, 18)
-
-	local home = button(panel, "Go Home", GREEN, 13)
-	home.AnchorPoint = Vector2.new(1, 0)
-	home.Position = UDim2.new(1, -54, 0, 14)
-	home.Size = UDim2.fromOffset(90, 30)
-	home.Activated:Connect(function()
-		visitRemote:FireServer(0)
+	stateRemote.OnClientEvent:Connect(function(state)
+		if type(state) ~= "table" then
+			return
+		end
+		applying = true
+		for _, name in NAMES do
+			player:SetAttribute(name, state[name] == true)
+		end
+		applying = false
 	end)
 
-	local close = button(panel, "X", Color3.fromRGB(70, 70, 82), 16)
-	close.TextColor3 = Color3.new(1, 1, 1)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 12)
-	close.Size = UDim2.fromOffset(32, 32)
-
-	local list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(10, 68)
-	list.Size = UDim2.new(1, -20, 1, -78)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	local empty = label(list, "No other players here yet. Invite a friend!", 14, Color3.fromRGB(190, 190, 200), Enum.Font.Gotham)
-	empty.Size = UDim2.new(1, 0, 0, 40)
-	empty.TextWrapped = true
-	empty.Visible = false
-
-	local function render(state)
-		mine.Text = `Your house: {state.MyLikes} likes`
-		for _, child in list:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
+	for _, name in NAMES do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if applying then
+				return
 			end
-		end
-		empty.Visible = #state.Players == 0
-		for i, info in state.Players do
-			local row = Instance.new("Frame")
-			row.LayoutOrder = i
-			row.Size = UDim2.new(1, -8, 0, 58)
-			row.BackgroundColor3 = CARD
-			row.Parent = list
-			corner(row, 10)
-
-			local name = label(row, info.Name, 15, Color3.new(1, 1, 1))
-			name.Position = UDim2.fromOffset(12, 8)
-			name.Size = UDim2.new(1, -190, 0, 20)
-			name.TextTruncate = Enum.TextTruncate.AtEnd
-
-			local sub = label(row, `{info.House}  -  {info.Likes} likes`, 12, Color3.fromRGB(190, 190, 200), Enum.Font.Gotham)
-			sub.Position = UDim2.fromOffset(12, 30)
-			sub.Size = UDim2.new(1, -190, 0, 18)
-			sub.TextTruncate = Enum.TextTruncate.AtEnd
-
-			local like = button(row, if info.Liked then "Liked" else "Like", if info.Liked then GREY else PINK, 13)
-			like.AnchorPoint = Vector2.new(1, 0.5)
-			like.Position = UDim2.new(1, -10, 0.5, 0)
-			like.Size = UDim2.fromOffset(70, 36)
-			like.Active = not info.Liked
-			like.Activated:Connect(function()
-				likeRemote:FireServer(info.UserId)
-			end)
-
-			local visit = button(row, "Visit", GOLD, 13)
-			visit.AnchorPoint = Vector2.new(1, 0.5)
-			visit.Position = UDim2.new(1, -86, 0.5, 0)
-			visit.Size = UDim2.fromOffset(70, 36)
-			visit.Activated:Connect(function()
-				visitRemote:FireServer(info.UserId)
-			end)
-		end
-	end
-
-	stateRemote.OnClientEvent:Connect(render)
-
-	local open = false
-	local function setOpen(value: boolean)
-		open = value
-		panel.Visible = value
-		if value then
-			requestRemote:FireServer()
-			scale.Scale = baseScale * 0.85
-			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = baseScale }):Play()
-			-- keep the list fresh while the menu is open (players join / leave)
-			task.spawn(function()
-				while open and gui.Parent do
-					task.wait(6)
-					if open then
-						requestRemote:FireServer()
-					end
+			token += 1
+			local mine = token
+			task.delay(1, function()
+				if token == mine then
+					saveRemote:FireServer({
+						SfxOff = player:GetAttribute("SfxOff") == true,
+						MusicOff = player:GetAttribute("MusicOff") == true,
+					})
 				end
 			end)
-		end
+		end)
 	end
-	toggle.Activated:Connect(function()
-		setOpen(not open)
-	end)
-	close.Activated:Connect(function()
-		setOpen(false)
-	end)
+
+	requestRemote:FireServer()
 end
 
-return SocialUI
+return SettingsSync
 '@
+Write-ProjectFile 'src/client/SettingsSync.luau' $sync
 
 # ---------------------------------------------------------------
-Info "Step 3/4: wire Main files"
-
-Add-BeforePrint 'src/server/Main.server.luau' 'SocialService' @'
-local SocialService = require(script.Parent.Services.SocialService)
-SocialService.Init(DataService, PlotService) -- visit houses + likes
-'@
-
-Add-BeforePrint 'src/client/Main.client.luau' 'SocialUI' @'
-local SocialUI = require(script.Parent.SocialUI)
-SocialUI.Init()
-'@
+# 4. SettingsUI patch
+# ---------------------------------------------------------------
+Info "Step 4/7: SettingsUI patch"
+Patch-ProjectFile 'src/client/SettingsUI.luau' {
+    param($c)
+    if ($c.Contains('GetAttributeChangedSignal(attribute)')) { return $c }
+    $old = "`t`trefresh()`n`t`tbutton.Activated:Connect(function()"
+    $new = "`t`trefresh()`n`t`tplayer:GetAttributeChangedSignal(attribute):Connect(refresh)`n`t`tbutton.Activated:Connect(function()"
+    if ($c.Contains($old)) { return $c.Replace($old, $new) }
+    Warn "SettingsUI me expected text nahi mila - ON/OFF text server state aane par update nahi hoga (save phir bhi hogi)."
+    return $c
+}
 
 # ---------------------------------------------------------------
-Info "Step 4/4: version"
+# 5/6. Wiring
+# ---------------------------------------------------------------
+Info "Step 5/7: Main.server wiring"
+Patch-ProjectFile 'src/server/Main.server.luau' {
+    param($c)
+    if ($c.Contains('StabilityService')) { return $c }
+    $marker = 'print(`[{Config.GameName}] Server started'
+    $block = "local StabilityService = require(script.Parent.Services.StabilityService)`nStabilityService.Init(DataService) -- settings save + remote monitor (change24); sab services ke BAAD`n`n"
+    if ($c.Contains($marker)) { return $c.Replace($marker, $block + $marker) }
+    Warn "Main.server.luau me print marker nahi mila - StabilityService.Init(DataService) khud add karo."
+    return $c
+}
 
-$cfgPath = Join-Path $Root 'src/shared/Config.luau'
-if (Test-Path $cfgPath) {
-    $cfg = [System.IO.File]::ReadAllText($cfgPath)
-    $newCfg = [regex]::Replace($cfg, 'Version = "[^"]*"', 'Version = "0.17.0"')
-    if ($newCfg -ne $cfg) {
-        [System.IO.File]::WriteAllText($cfgPath, $newCfg, $Utf8NoBom)
-        Ok "Config.Version = 0.17.0"
-    } else {
-        Info "Version already 0.17.0"
-    }
+Info "Step 6/7: Main.client wiring"
+Patch-ProjectFile 'src/client/Main.client.luau' {
+    param($c)
+    if ($c.Contains('SettingsSync')) { return $c }
+    $marker = 'print(`[{Config.GameName}] Client started'
+    $block = "-- Settings save (change24)`nlocal SettingsSync = require(script.Parent.SettingsSync)`nSettingsSync.Init()`n`n"
+    if ($c.Contains($marker)) { return $c.Replace($marker, $block + $marker) }
+    Warn "Main.client.luau me print marker nahi mila - SettingsSync.Init() khud add karo."
+    return $c
+}
+
+Info "Step 7/7: version 0.24.0"
+Patch-ProjectFile 'src/shared/Config.luau' {
+    param($c)
+    return $c.Replace('Version = "0.23.0"', 'Version = "0.24.0"')
 }
 
 Write-Host ""
-Ok "change17 done. Run rojo serve and press Play."
-Write-Host "Test with 2+ players (Studio: Test > Clients and Servers > 2 players): Visit (top-left) > Visit / Like." -ForegroundColor Gray
-Write-Host "Alone you will only see 'No other players here yet' and your own 'Likes: 0' tag above your house." -ForegroundColor Gray
+Ok "change24 applied (v0.24.0)."
+Write-Host "Test (Studio, API Services ON): Play -> coins uthao -> Stop -> dobara Play: coins wapas milne chahiye."
+Write-Host "Settings: Sound OFF karo, rejoin -> OFF hi rehna chahiye. Output me '[DataService]' ke koi warn nahi aane chahiye."
+Write-Host "Live test: ek account se do alag servers me jaane ki koshish -> dusre ko friendly kick message milna chahiye."
