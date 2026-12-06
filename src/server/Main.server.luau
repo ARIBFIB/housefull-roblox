@@ -25,4 +25,25 @@ ProgressionService.Init(DataService, PlotService) -- house upgrades + rebirth
 IncomeService.Init(DataService, PlotService) -- passive income: Income Jar + offline earnings
 MonetizationService.Init(DataService) -- Robux store: passes, products, boosts (needs the Remotes folder from above)
 
+local DailyService = require(script.Parent.Services.DailyService)
+DailyService.Init(DataService) -- daily reward streak (needs the Remotes folder from above)
+
+local QuestService = require(script.Parent.Services.QuestService)
+QuestService.Init(DataService) -- daily quests (needs the Remotes folder from above)
+
+local AchievementService = require(script.Parent.Services.AchievementService)
+AchievementService.Init(DataService) -- achievements / trophies (needs QuestEvents hooks from change13)
+
+local TutorialService = require(script.Parent.Services.TutorialService)
+TutorialService.Init(DataService) -- onboarding (needs QuestEvents hooks from change13)
+
+local PetService = require(script.Parent.Services.PetService)
+PetService.Init(DataService) -- pets (adds its bonus on top of the coin multiplier)
+
+local LeaderboardService = require(script.Parent.Services.LeaderboardService)
+LeaderboardService.Init(DataService) -- world leaderboard board
+
+local SocialService = require(script.Parent.Services.SocialService)
+SocialService.Init(DataService, PlotService) -- visit houses + likes
+
 print(`[{Config.GameName}] Server started v{Config.Version}`)

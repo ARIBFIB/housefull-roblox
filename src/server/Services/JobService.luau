@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Jobs = require(ReplicatedStorage.Shared.Jobs)
+local QuestEvents = require(script.Parent.QuestEvents)
 
 local JobService = {}
 
@@ -125,6 +126,7 @@ local function completeJob(player: Player, job)
 	local final = (def.CompleteReward or 0) + streakBonus
 	payout(player, final)
 	streak[player] = streakCount + 1
+	QuestEvents.Fire(player, "Job", 1)
 
 	local total = job.Earned + final
 	local text = `{def.Name} complete! +{total} coins`

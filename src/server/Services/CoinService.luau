@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local QuestEvents = require(script.Parent.QuestEvents)
 
 local CoinService = {}
 
@@ -46,6 +47,7 @@ local function spawnCoin()
 		end
 		collected = true
 		local gained = DataService.AddCoins(player, Config.CoinValue)
+		QuestEvents.Fire(player, "Coin", 1)
 		remote:FireClient(player, gained, coin.Position)
 		coin:Destroy()
 		task.delay(Config.CoinRespawnSeconds, spawnCoin)

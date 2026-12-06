@@ -9,6 +9,7 @@ local Furniture = require(ReplicatedStorage.Shared.Furniture)
 local FurnitureMath = require(ReplicatedStorage.Shared.FurnitureMath)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local QuestEvents = require(script.Parent.QuestEvents)
 
 local FurnitureService = {}
 
@@ -149,6 +150,7 @@ local function onBuy(player: Player, id)
 		data.Inventory[id] = (data.Inventory[id] or 0) + 1
 		pushState(player)
 		notify(player, `Bought {def.Name}!`)
+		QuestEvents.Fire(player, "Buy", 1)
 	else
 		notify(player, `Not enough coins for {def.Name} ({def.Price})`)
 	end
@@ -229,6 +231,7 @@ local function onPlace(player: Player, id, x, z, rot)
 	local entry = { Id = id, X = x, Z = z, Rot = rot }
 	data.Inventory[id] -= 1
 	table.insert(data.Placed, entry)
+	QuestEvents.Fire(player, "Place", 1)
 	spawnPlaced(player, plot, entry)
 	pushState(player)
 end

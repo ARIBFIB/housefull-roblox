@@ -17,4 +17,22 @@ JobsUI.Init()
 StoreUI.Init()
 ProgressUI.Init()
 
+local DailyUI = require(script.Parent.DailyUI)
+DailyUI.Init()
+
+local QuestUI = require(script.Parent.QuestUI)
+QuestUI.Init()
+
+local AchievementUI = require(script.Parent.AchievementUI)
+AchievementUI.Init()
+
+local TutorialUI = require(script.Parent.TutorialUI)
+TutorialUI.Init()
+
+local PetUI = require(script.Parent.PetUI)
+PetUI.Init()
+
+local SocialUI = require(script.Parent.SocialUI)
+SocialUI.Init()
+
 print(`[{Config.GameName}] Client started v{Config.Version}`)
