@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Furniture = require(ReplicatedStorage.Shared.Furniture)
+local Income = require(ReplicatedStorage.Shared.Income)
 
 local ShopUI = {}
 
@@ -165,7 +166,7 @@ function ShopUI.Init()
 	stateRemote.OnClientEvent:Connect(function(state)
 		local inventory = state and state.Inventory or {}
 		for id, label in ownedLabels do
-			label.Text = `Owned: {inventory[id] or 0}`
+			label.Text = `Owned: {inventory[id] or 0}  -  earns {Income.PerSecond[id] or 0}/s`
 		end
 	end)
 

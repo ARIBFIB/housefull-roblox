@@ -45,8 +45,8 @@ local function spawnCoin()
 			return
 		end
 		collected = true
-		DataService.AddCoins(player, Config.CoinValue)
-		remote:FireClient(player, Config.CoinValue, coin.Position)
+		local gained = DataService.AddCoins(player, Config.CoinValue)
+		remote:FireClient(player, gained, coin.Position)
 		coin:Destroy()
 		task.delay(Config.CoinRespawnSeconds, spawnCoin)
 	end)

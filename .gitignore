@@ -6,3 +6,5 @@ sourcemap.json
 Packages/
 build/
 .tools/
+
+_backup/

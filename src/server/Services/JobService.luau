@@ -100,10 +100,10 @@ local function payout(player: Player, amount: number)
 	if amount <= 0 then
 		return
 	end
-	DataService.AddCoins(player, amount)
+	local gained = DataService.AddCoins(player, amount)
 	local root = getRoot(player)
 	if root then
-		remotes.CoinCollected:FireClient(player, amount, root.Position)
+		remotes.CoinCollected:FireClient(player, gained, root.Position)
 	end
 end
 

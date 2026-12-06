@@ -1,0 +1,70 @@
+# Housefull - Game Design and Monetization Plan
+
+## 1. Vision
+Housefull is a cozy home-empire game. It plays like a tycoon (everything you own earns, everything can be
+upgraded, you always have something to buy next) but the game never uses the word "tycoon". Players think
+they are decorating and growing a home; underneath, a tight earn - buy - upgrade - prestige loop keeps them playing.
+
+Target: 9-16 year olds on mobile and PC. Sessions of 10-25 minutes, many return visits per week.
+
+## 2. Core loops
+- **Minute loop (active)**: collect coins in the city, run jobs (Courier, Cleanup), keep the streak bonus.
+- **Session loop (build)**: spend coins on furniture, place it, watch the house fill up and look better.
+- **Meta loop (growth)**: furniture earns passive income, plots upgrade into bigger houses, rebirth into a new
+  neighborhood for a permanent multiplier.
+- **Return loop (retention)**: daily reward streak, daily quests, timed events, leaderboards.
+
+## 3. Currencies
+| Currency | How you get it | What it is for |
+| --- | --- | --- |
+| Coins (soft) | collecting, jobs, passive income, daily rewards | furniture, plot upgrades, helpers |
+| Gems (premium) | Robux packs, rare rewards (daily streak day 7, quests) | boosts, premium furniture, cosmetics |
+| Robux (real money) | bought by players | passes, coin packs, gem packs, boosts |
+
+Coin multiplier = x1 + passes + boost + Premium bonus (all added, never multiplied together, so it cannot explode).
+Bought coin packs are NOT multiplied.
+
+## 4. How the developer earns (real money)
+1. **Game passes** (one-time): 2x Coins (R$ 399), VIP (R$ 799). Later: Auto Collect, Extra Plot Space, Helper Slots.
+2. **Developer products** (repeatable): coin packs, gem packs, 30 min boost. Always keep a cheap R$ 49 / 99 option.
+3. **Premium Payouts**: Roblox pays you for time that Premium members spend in your game. Keep them engaged
+   (daily rewards, long goals) and give them the small coin bonus so they feel valued.
+4. **Engagement**: more sessions and longer sessions raise discovery. Retention features are also a revenue feature.
+5. **Limited-time offers** (later modules): weekend boost bundles, seasonal furniture sets for gems.
+
+Rules we follow so the game stays safe on Roblox: no paid random items without published odds, no pressure
+text on young players, purchases only through MarketplaceService, receipts handled idempotently.
+
+## 5. Economy design (starting numbers, tune with real data)
+- First furniture (Chair 25, Plant 30) affordable in the first 2-3 minutes.
+- Mid items (Sofa 150, TV 200) in about 10 minutes of normal play.
+- Passive income furniture (Module 2): each item adds coins per second, bigger items earn more; payback 4-8 minutes.
+- Plot upgrade tiers (Module 3): cost grows about x2.5 each tier, income grows about x2.
+- Rebirth (Module 3): needs a big coin goal, resets coins and furniture, keeps gems and passes,
+  gives +25% permanent multiplier per rebirth.
+- Rule of thumb: a free player reaches every goal; a paying player reaches it 2-4x faster.
+
+## 6. Module roadmap (each one is a single changeN.ps1)
+| Module | Script | Content |
+| --- | --- | --- |
+| 1 | change9.ps1 | Economy v2: gems, multiplier, boosts, Robux store (passes + products), safe receipts, store UI, this plan |
+| 2 | change10.ps1 | Income furniture, Income Jar to collect, offline earnings, Auto Collect pass |
+| 3 | change11.ps1 | Plot upgrades (bigger house, new rooms), Rebirth (move to a new neighborhood) |
+| 4 | change12.ps1 | Daily reward streak, daily quests, achievements, gem rewards |
+| 5 | change13.ps1 | Premium furniture sets bought with gems, VIP area, limited-time offers |
+| 6 | change14.ps1 | Helpers (auto-collect pets/workers), social: visit friends' houses, like and rate houses |
+| 7 | change15.ps1 | Leaderboards (richest, best house), events, tutorial and onboarding |
+| 8 | change16.ps1 | Polish: sounds, effects, mobile UI pass, analytics (economy events), anti-exploit pass |
+
+## 7. Setup checklist after Module 1
+1. Publish the place to Roblox (File > Publish to Roblox) so it has an experience.
+2. Creator Hub > Monetization > Passes: create "2x Coins" and "VIP". Copy each ID.
+3. Creator Hub > Monetization > Developer Products: create the 6 products. Copy each ID.
+4. Paste the IDs into src/shared/Monetization.luau (replace the 0 values) and set the same Robux prices.
+5. Studio: Game Settings > Security > turn on "Enable Studio Access to API Services" so saving works while testing.
+6. Test purchases in Studio (Roblox shows a test purchase window, no real Robux are spent in Studio).
+
+## 8. Quality bar
+- Server validates every purchase, placement and reward. The client never decides amounts.
+- Every new data field has a default and is reconciled, so old saves keep working.
+- Every module is idempotent: running its script twice changes nothing the second time.

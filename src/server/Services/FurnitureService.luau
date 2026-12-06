@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Furniture = require(ReplicatedStorage.Shared.Furniture)
 local FurnitureMath = require(ReplicatedStorage.Shared.FurnitureMath)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 
 local FurnitureService = {}
 
@@ -184,8 +185,8 @@ local function onPlace(player: Player, id, x, z, rot)
 		notify(player, `You don't have a {def.Name}. Buy one first.`)
 		return
 	end
-	if #data.Placed >= Config.MaxPlacedFurniture then
-		notify(player, "Your plot is full of furniture!")
+	if #data.Placed >= Progression.MaxFurniture(data.HouseLevel) then
+		notify(player, `Your house is full ({Progression.MaxFurniture(data.HouseLevel)} items). Upgrade it for more space!`)
 		return
 	end
 
