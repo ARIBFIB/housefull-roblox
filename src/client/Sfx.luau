@@ -47,6 +47,10 @@ local SOUNDS = {
 	Pop = { id = CLICK, volume = 0.3, pitch = 1.5 },
 	Whoosh = { id = CLICK, volume = 0.2, pitch = 0.5 },
 	Thud = { id = CLICK, volume = 0.3, pitch = 0.45 },
+	-- change56: character move sounds (asli sound baad me SoundIds se)
+	Slide = { id = CLICK, volume = 0.25, pitch = 0.55 },
+	Crouch = { id = CLICK, volume = 0.18, pitch = 0.8 },
+	Step = { id = CLICK, volume = 0.12, pitch = 0.9 },
 }
 
 -- pitchBoost: 0 = normal, 0.1 = 10% tez/unchi

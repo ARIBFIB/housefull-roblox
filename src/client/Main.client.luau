@@ -118,7 +118,7 @@ SettingsSync.Init()
 
 -- Animation system (change5): character, camera, UI, rewards, world, furniture. Sab sirf visual (client-side).
 -- Har module alag thread + pcall me: ek me galti ho to baaki aur game chalta rahe (Output me [Animation] warning aati hai).
-for _, moduleName in { "CharacterAnim", "CameraFX", "UIMotion", "RewardFX", "WorldAnim", "PlaceFX", "MoveFX", "ActionFX", "RegionAnim", "EquipVisual", "BuildingFX", "ClaimFX" } do
+for _, moduleName in { "AnimQuality", "CharacterAnim", "CharacterMove", "CameraFX", "UIMotion", "RewardFX", "WorldAnim", "PlaceFX", "MoveFX", "ActionFX", "RegionAnim", "EquipVisual", "BuildingFX", "ClaimFX" } do
 	task.spawn(function()
 		local ok, module = pcall(require, script.Parent[moduleName])
 		if not ok or type(module) ~= "table" or not module.Init then

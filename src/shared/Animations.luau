@@ -78,4 +78,25 @@ Animations.Equip = { Visuals = true } -- false = gear character par nahi dikhega
 
 Animations.Building = { Enabled = true, DoorAngle = 1.3, DoorHold = 1.4, RoofLift = 0.6, LightDistance = 110 } -- imarat: darwaza / chhat / raat ki roshni
 
+-- change56: quality scaler (AnimQuality.luau)
+Animations.Quality = { Phone = 0.65, LowFps = 38, MidFps = 50, Check = 2 } -- Phone = phone par starting quality; LowFps / MidFps = in FPS se neeche quality girti hai
+
+-- change57: character v2 (CharacterMove.luau)
+Animations.Character2 = {
+	CrouchKey = Enum.KeyCode.C, -- pakdo = jhukna; daudte hue dabao = slide (Left Ctrl bhi chalta hai)
+	CrouchMaxSpeed = 10, -- isse tez chalne par khada rehta hai
+	SlideMinSpeed = 15, -- slide ke liye kam se kam raftar (studs/s)
+	SlideTime = 0.7,
+	SlideCooldown = 1.2,
+	SlideFov = 3, -- slide par FOV kick (degrees)
+	FidgetMin = 7, -- khade hone par idhar-udhar dekhne / angdai ke beech ka gap (seconds)
+	FidgetMax = 14,
+	LookYaw = 0.7, -- radians
+	LookTime = 2.6,
+	StretchTime = 1.8,
+	PackageSize = Vector3.new(1.3, 1.1, 1.1),
+	PackageOffset = CFrame.new(0, -0.15, -1.2),
+	PackageColor = Color3.fromRGB(196, 148, 98),
+}
+
 return Animations

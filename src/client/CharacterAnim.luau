@@ -15,6 +15,10 @@ local Sfx = require(script.Parent.Sfx)
 
 local CharacterAnim = {}
 
+-- change57: CharacterMove in values ko likhta hai (0..1): jhukna, slide, saaman uthana, idhar-udhar dekhna, angdai
+CharacterAnim.Extra = { Crouch = 0, Slide = 0, Carry = 0, Look = 0, Stretch = 0 }
+local extra = CharacterAnim.Extra
+
 local player = Players.LocalPlayer
 local cfg = Animations.Character
 
@@ -179,17 +183,17 @@ local function update(dt: number)
 	local hop = wc * 0.45 * math.abs(math.sin(t * 9))
 
 	-- Body
-	local rootOffset = CFrame.new(0, hop - landKick * cfg.LandDip, 0)
+	local rootOffset = CFrame.new(0, hop - landKick * cfg.LandDip - extra.Crouch * 0.5 - extra.Slide * 0.45, 0)
 	local waistOffset = CFrame.new(0, breath * 4, 0)
-		* CFrame.Angles(-s.Lean + breath - landKick * 0.25 - wr * 0.12 - wi * 0.1 - wk * 0.22 * swing, 0, s.Bank)
-	local neckOffset = CFrame.Angles(s.Lean * 0.7 - breath * 0.6 + landKick * 0.15 + wr * 0.12 + wi * 0.1 + wk * 0.1 * swing, 0, -s.Bank * 0.6)
+		* CFrame.Angles(-s.Lean + breath - landKick * 0.25 - wr * 0.12 - wi * 0.1 - wk * 0.22 * swing - extra.Crouch * 0.3 + extra.Slide * 0.5 + extra.Stretch * 0.12, 0, s.Bank)
+	local neckOffset = CFrame.Angles(s.Lean * 0.7 - breath * 0.6 + landKick * 0.15 + wr * 0.12 + wi * 0.1 + wk * 0.1 * swing + extra.Crouch * 0.2 - extra.Slide * 0.3, extra.Look, -s.Bank * 0.6)
 
 	-- Arms: Z = bahar / upar, X = aage
 	local sway = breath * 1.5
-	local right = s.Air * 0.5 + sway + wc * (2.55 + 0.25 * math.sin(t * 14)) + ww * (2.3 + 0.3 * math.sin(t * 11))
-	local left = s.Air * 0.5 - sway + wc * (2.55 + 0.25 * math.sin(t * 14 + 1))
-	local reachRight = wr * 1.1 + wi * 0.9 + wk * (0.2 + 2.0 * swing)
-	local reachLeft = wi * 0.9 + wk * (0.1 + 1.2 * swing)
+	local right = s.Air * 0.5 + sway + extra.Stretch * 2.4 + wc * (2.55 + 0.25 * math.sin(t * 14)) + ww * (2.3 + 0.3 * math.sin(t * 11))
+	local left = s.Air * 0.5 - sway + extra.Stretch * 2.3 + wc * (2.55 + 0.25 * math.sin(t * 14 + 1))
+	local reachRight = wr * 1.1 + wi * 0.9 + wk * (0.2 + 2.0 * swing) + extra.Carry * 1.3
+	local reachLeft = wi * 0.9 + wk * (0.1 + 1.2 * swing) + extra.Carry * 1.25
 
 	joints.Root.Motor.C0 = joints.Root.C0 * rootOffset
 	joints.Waist.Motor.C0 = joints.Waist.C0 * waistOffset

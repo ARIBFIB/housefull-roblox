@@ -44,7 +44,7 @@ end
 
 -- Kitne particles bana sakte hain (phone par 60%)
 local function budget(n: number): number
-	local scale = if UserInputService.TouchEnabled then 0.6 else 1
+	local scale = player:GetAttribute("AnimQuality") or (if UserInputService.TouchEnabled then 0.6 else 1)
 	n = math.max(1, math.floor(n * scale))
 	return math.min(n, math.max(0, MAX_LIVE - live))
 end

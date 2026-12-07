@@ -34,7 +34,7 @@ local function reduced(): boolean
 end
 
 local function amount(n: number): number
-	return if UserInputService.TouchEnabled then math.max(1, math.floor(n * 0.6)) else n
+	return math.max(1, math.floor(n * (player:GetAttribute("AnimQuality") or (if UserInputService.TouchEnabled then 0.6 else 1))))
 end
 
 local function emit(s, count: number, speedBoost: number?)
