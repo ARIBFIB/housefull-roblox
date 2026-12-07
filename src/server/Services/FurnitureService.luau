@@ -10,6 +10,7 @@ local FurnitureMath = require(ReplicatedStorage.Shared.FurnitureMath)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Events = require(ReplicatedStorage.Shared.Events)
+local Skills = require(ReplicatedStorage.Shared.Skills)
 local QuestEvents = require(script.Parent.QuestEvents)
 
 local FurnitureService = {}
@@ -158,7 +159,7 @@ local function onBuy(player: Player, id)
 	if def.GemPrice then
 		paid = DataService.TrySpendGems(player, def.GemPrice)
 	else
-		paid = DataService.TrySpend(player, def.Price)
+		paid = DataService.TrySpend(player, math.max(1, math.floor(def.Price * (1 - Skills.Bonus(data, "Discount")) + 0.5)))
 	end
 	if paid then
 		data.Inventory[id] = (data.Inventory[id] or 0) + 1
@@ -194,7 +195,7 @@ local function onSell(player: Player, id)
 		return
 	end
 	data.Inventory[id] -= 1
-	local refund = math.floor(def.Price * Furniture.SellFraction)
+	local refund = math.floor(def.Price * math.min(Furniture.SellFraction * (1 + Skills.Bonus(data, "SellBonus")), 0.6))
 	DataService.AddCoins(player, refund, true) -- raw: multiplier nahi lagta (koi exploit nahi)
 	pushState(player)
 	notify(player, `Sold {def.Name} for {refund} coins.`)

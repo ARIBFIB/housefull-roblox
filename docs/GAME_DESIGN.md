@@ -84,4 +84,8 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 31 | change37.ps1 | Player Level + XP, level rewards, +0.5% coin bonus per level (see docs/PROGRESSION_PLAN.md for change38-44) |
 | 32 | change2.ps1 | Inventory + Equipment (Module 38): Gear button, 3 slots, rarity, equip / lock / sell, coin Gear shop, level-reward gear. Tool = coins, Accessory = house income, Charm = Jar size |
 | 33 | change3.ps1 | Enhancement + Evolution (Module 39): item levels 1-10 with coins + Enhancement Stones, evolve into the next rarity (Common -> Rare, Rare -> Legendary, Epic -> Mythic), stone shop, upgrade / evolve effects |
-| 34 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 34 | change4.ps1 | Skill Tree (Module 40): 1 skill point per level from level 2, 3 branches (Collector, Builder, Trader), 6 skills x 5 ranks, one free respec then 20 gems |
+| 35 | change5.ps1 | Quests v2 (Module 41): weekly quests (3, UTC week, +10 gems bonus), 11 story missions, gear Upgrade / Evolve missions, Milestone Reveal banner, Missions button |
+| 36 | change6.ps1 | More menu (change6): 8 main buttons stay in the bar, the rest move into a "More" popup grid (phone friendly) |
+| 37 | change7.ps1 | UI Design System (Module 45): Theme tokens, UIKit components (buttons with 8 variants, disabled / loading / flash, cards, panels, progress bars, toggles, tooltips, confirm modal), global button polish (border, hover, press, sounds, disabled reasons), docs/UI_DESIGN_SYSTEM.md |
+| 38 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |

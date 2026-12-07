@@ -82,6 +82,12 @@ LevelService.Init(DataService) -- player level + XP (change37); AnalyticsHooks s
 local EquipmentService = require(script.Parent.Services.EquipmentService)
 EquipmentService.Init(DataService) -- inventory + equipment (change2); LevelService ke BAAD, AnalyticsHooks se pehle
 
+local SkillService = require(script.Parent.Services.SkillService)
+SkillService.Init(DataService) -- skill tree (change4); LevelService ke BAAD, AnalyticsHooks se pehle
+
+local MissionService = require(script.Parent.Services.MissionService)
+MissionService.Init(DataService) -- weekly + story missions (change5); AnalyticsHooks se pehle
+
 local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
 AnalyticsHooks.Init(DataService) -- analytics (change34); baaki sab services ke BAAD
 

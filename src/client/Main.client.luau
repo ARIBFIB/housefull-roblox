@@ -82,6 +82,14 @@ LevelUI.Init()
 local EquipmentUI = require(script.Parent.EquipmentUI)
 EquipmentUI.Init()
 
+-- Skill Tree (change4): MenuBar se pehle
+local SkillUI = require(script.Parent.SkillUI)
+SkillUI.Init()
+
+-- Missions: weekly + story (change5): MenuBar se pehle
+local MissionUI = require(script.Parent.MissionUI)
+MissionUI.Init()
+
 -- Unlocks (change27): sab menu UIs ke BAAD, MenuBar se pehle
 local UnlockUI = require(script.Parent.UnlockUI)
 UnlockUI.Init()

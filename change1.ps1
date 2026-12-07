@@ -1,23 +1,33 @@
 <#
- change3.ps1 - Housefull : Enhancement + Rarity + Evolution (Progression Module 39)
- Project folder se run karo (change2.ps1 = Inventory + Equipment ke baad):
-   .\change3.ps1            (dobara chalane par kuch nahi badalta)
+ change7.ps1 - Housefull : UI Design System (Module 45)
+ Project folder se run karo (change6 = More menu ke baad):
+   .\change7.ps1            (dobara chalane par kuch nahi badalta)
+   .\change7.ps1 -Force     (sirf naye files UIKit.luau aur docs/UI_DESIGN_SYSTEM.md dobara likhne ke liye)
+
+ Ye UI design system ki BUNIYAD hai + poore game par turant lagne wala global polish. Har screen ko ek-ek karke
+ dobara banana agle modules me hoga (neeche "Agla" dekho).
 
  Kya aata hai:
-   1. Item level upgrade   Har item Lv 1 se 10 tak: coins + Enhancement Stones lagte hain. Har level par +10% stats. Upgrade se pehle agle level ke stats dikhte hain
-   2. Evolution            Item Lv 10 + player level + coins + stones -> agli rarity (Common -> Rare, Rare -> Legendary, Epic -> Mythic). 9 naye evolved items.
-                           Naya item level 5 se shuru hota hai (hamesha purane se behtar), slot / pehna hua / lock wahi rehta hai
-   3. Enhancement Stones   Har claim kiye hue player level par 2 stones (+1 har 10 level par), ya Gear shop me 300 coins ka ek (1 ya 5)
-   4. Rarity tiers         7 tiers (Common ... Unique) pehle se hain; ab Rare / Legendary / Mythic gear evolution se milta hai
-   5. Effects              Upgrade par chhota "UPGRADED!" pop, evolution par bada gold "EVOLVED!" banner; har 3 item level par ek star
-   6. Server-side          Upgrade / Evolve / BuyStone ko server check karta hai (coins, stones, levels). Stones data.Materials.Stone me save hote hain
-   7. Config version 0.39.0, docs/GAME_DESIGN.md roadmap
+   1. Theme tokens       src/shared/Theme.luau me naye tokens (purane keys waise hi): Colors (Primary, Secondary, Success, Warning, Error,
+                         Disabled, Premium, Border, Track...), Space scale (4/8/12/16/24), Radii, Button sizes (touch 44), Anim durations,
+                         Type (11 text styles), Variants (8 button types), Rarity colors (7 tiers)
+   2. UIKit              src/client/UIKit.luau: reusable components - Button (Primary / Secondary / Success / Upgrade / Premium / Danger /
+                         Neutral / Icon), SetEnabled (disabled + reason), SetLoading, Flash (success / fail), Card + SetSelected,
+                         Panel (title + close), ProgressBar (smooth + markers), Toggle (animated), Tooltip, Confirm modal, RarityBadge
+   3. Global polish      UIPolish.luau naya: HAR purane button par (bina unki file chhue) border, hover (scale + border glow),
+                         press depth, double-click guard, aur sound: Click / Claim / Purchase / Confirm / Hover
+   4. Disabled states    Jis button ka text "Need..." / "MAX" / "Done" / "Locked" hai ya UIKit se Disabled hai: hover / press animation nahi,
+                         "Disabled" sound, aur agar reason diya ho to toast me wajah dikhti hai
+   5. Sfx names          Click, Hover, Confirm, Purchase, Claim, Unlock, Fail, Disabled (abhi sab ek hi click sound ke alag pitch/volume;
+                         apne asset IDs src/client/Sfx.luau me daal sakte ho)
+   6. Docs               docs/UI_DESIGN_SYSTEM.md (tokens aur UIKit ka istemal), Config version 0.43.0, GAME_DESIGN roadmap
 
- Ye script 3 files dobara likhta hai (Equipment.luau, EquipmentService.luau, EquipmentUI.luau). Purani files ka backup
- _backup\change3\... me rakha jata hai (agar aap ne unme apni tuning ki ho to wahan se wapas le lo).
- Purane players: unke saare claim kiye hue levels ke stones pehli baar load par mil jate hain (ek baar).
- Tuning: sab numbers src/shared/Equipment.luau me (UpgradeCost, Evolutions, StonePrice, StonesForLevel).
- Testing: level claim karo -> "+N Enhancement Stones" toast. Gear kholo, item chuno, Upgrade dabao. Shop tab me stones kharido.
+ Patch / overwrite hone wali files: Theme.luau (sirf neeche jodta hai), Sfx.luau (8 lines jodta hai), UIPolish.luau (poori nayi, sirf agar
+ purani change19 wali ho), Config.luau, docs/GAME_DESIGN.md.  Naye: UIKit.luau, docs/UI_DESIGN_SYSTEM.md.
+ Koi _backup folder nahi banta.
+
+ Testing: kisi bhi button par mouse le jao (halka bada + border chamakta hai), dabao (chhota hota hai + sound).
+ "Need 500" wale button ko dabao: halka "disabled" sound, koi animation nahi. Claim / Learn / Buy par alag awaaz (pitch).
 #>
 param([switch]$Force)
 
@@ -51,8 +61,22 @@ function Write-ProjectFile([string]$RelPath, [string]$Content) {
     Ok "Wrote: $RelPath"
 }
 
+# Maujooda file ko naye content se badalta hai (BINA backup ke), sirf agar purani file me $OldMarker mile
+# aur naye content ka $NewMarker abhi na ho. Aap ne file apni marzi se badli ho to chhod deta hai.
+function Replace-IfOld([string]$RelPath, [string]$Content, [string]$OldMarker, [string]$NewMarker) {
+    $full = Join-Path $Root $RelPath
+    if (-not (Test-Path $full)) { Warn "Missing: $RelPath (skip)"; return }
+    $old = Normalize ([System.IO.File]::ReadAllText($full))
+    if ($old.Contains($NewMarker)) { Info "Already up to date: $RelPath"; return }
+    if (-not $old.Contains($OldMarker)) { Warn "$RelPath badli hui lagti hai (purana marker nahi mila). Chhoda. Zaroorat ho to -Force ke bina haath se badlo."; return }
+    $new = (Normalize $Content).TrimStart("`r","`n")
+    if (-not $new.EndsWith("`n")) { $new += "`n" }
+    [System.IO.File]::WriteAllText($full, $new, $Utf8NoBom)
+    Ok "Rewrote: $RelPath"
+}
+
 # Ek file me kai (old -> new) badlaav. Har badlaav ke liye:
-#   - agar $Done (nishani) pehle se file me hai -> skip (idempotent)
+#   - agar Done (nishani) pehle se file me hai -> skip (idempotent)
 #   - agar old ek hi baar nahi mila -> WARN (file badal chuki hogi)
 function Patch-ProjectFile([string]$RelPath, $Edits) {
     $full = Join-Path $Root $RelPath
@@ -77,1290 +101,913 @@ function Patch-ProjectFile([string]$RelPath, $Edits) {
     }
 }
 
-
-# Pehle se maujood file ko naye content se badalta hai. Purani file _backup\change3\ me copy hoti hai (agar alag ho). Same ho to kuch nahi.
-function Overwrite-ProjectFile([string]$RelPath, [string]$Content) {
-    $full = Join-Path $Root $RelPath
-    $dir = Split-Path $full -Parent
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    $new = (Normalize $Content).TrimStart("`r","`n")
-    if (-not $new.EndsWith("`n")) { $new += "`n" }
-    if (Test-Path $full) {
-        $old = Normalize ([System.IO.File]::ReadAllText($full))
-        if ($old -ceq $new) { Info "Already up to date: $RelPath"; return }
-        $bak = Join-Path $Root (Join-Path '_backup/change3' $RelPath)
-        $bakDir = Split-Path $bak -Parent
-        if (-not (Test-Path $bakDir)) { New-Item -ItemType Directory -Path $bakDir -Force | Out-Null }
-        Copy-Item $full $bak -Force
-        Info "Backup: _backup/change3/$RelPath"
-    }
-    [System.IO.File]::WriteAllText($full, $new, $Utf8NoBom)
-    Ok "Wrote: $RelPath"
-}
-
-foreach ($need in 'src/shared/Config.luau','src/shared/Equipment.luau','src/server/Services/EquipmentService.luau','src/client/EquipmentUI.luau') {
+# ---- Pehle check ----
+foreach ($need in 'src/shared/Theme.luau','src/shared/Config.luau','src/client/Sfx.luau','src/client/UIPolish.luau','src/client/Toast.luau','src/client/MenuBar.luau') {
     if (-not (Test-Path (Join-Path $Root $need))) {
-        Warn "$need nahi mila. Pehle change2.ps1 chalao (Inventory + Equipment), phir ye script."
+        Warn "$need nahi mila. Ye script Housefull project folder se chalao. Ab ruk raha hoon."
         return
     }
 }
-$eqCheck = [System.IO.File]::ReadAllText((Join-Path $Root 'src/shared/Equipment.luau'))
-if (-not $eqCheck.Contains('Equipment.Bonus')) {
-    Warn "Equipment.luau change2 wali nahi lagti. Pehle change2.ps1 chalao. Ab ruk raha hoon."
+$menu = [System.IO.File]::ReadAllText((Join-Path $Root 'src/client/MenuBar.luau'))
+if (-not $menu.Contains('local MORE = {')) {
+    Warn "change6.ps1 (More menu) abhi tak nahi laga. Pehle change6.ps1 chalao, phir ye script. Ab ruk raha hoon."
     return
 }
 
-Info "Step 1/3: shared + server files (Equipment.luau, EquipmentService.luau)"
-$f_equipment = @'
---!nonstrict
--- Equipment (change2 / Module 38): gear catalog, rarity, stats. Shared; SERVER decides who owns / equips what.
--- 3 slots: Tool (coin earnings), Accessory (house income), Charm (Income Jar size). Stats are ADDED, never multiplied together.
--- change3: item levels (upgrade with coins + Enhancement Stones), evolution into the next rarity, stones from level rewards / shop.
--- Tune numbers here: stats, prices, level drops, sell values.
+# =====================================================================
+# 1) Theme tokens (purane keys waise hi; naye neeche jode jate hain)
+# =====================================================================
+$themeTokens = @'
+-- change7: design system tokens. Purane keys (Colors.Panel, Font, Radius...) waise hi hain; nayi UIs inhi tokens se banao.
+-- Rang ka rule: Primary = mukhya kaam, Success = claim / confirm, Upgrade = Accent (gold), Premium = gems / special, Danger = reset / delete.
+Theme.Colors.Surface = Color3.fromRGB(28, 30, 38)
+Theme.Colors.SurfaceAlt = Color3.fromRGB(40, 43, 54)
+Theme.Colors.Border = Color3.fromRGB(70, 74, 92)
+Theme.Colors.Track = Color3.fromRGB(24, 26, 34)
+Theme.Colors.Primary = Color3.fromRGB(88, 140, 255)
+Theme.Colors.Secondary = Color3.fromRGB(190, 160, 255)
+Theme.Colors.Success = Theme.Colors.Good
+Theme.Colors.Warning = Color3.fromRGB(255, 205, 90)
+Theme.Colors.Error = Theme.Colors.Bad
+Theme.Colors.Premium = Color3.fromRGB(255, 140, 200)
+Theme.Colors.Disabled = Color3.fromRGB(70, 74, 86)
+Theme.Colors.DisabledText = Color3.fromRGB(150, 155, 170)
+Theme.Colors.OnBright = Color3.fromRGB(20, 20, 20) -- bright button par text
 
-local Equipment = {}
+-- Spacing scale (padding / gap): arbitrary numbers ki jagah yahi use karo
+Theme.Space = { XS = 4, S = 8, M = 12, L = 16, XL = 24 }
+Theme.Radii = { Sm = 6, Md = 8, Lg = 12, Pill = 999 }
+Theme.Button = { Height = 40, HeightCompact = 36, MinTouch = 44, Width = 110 }
+Theme.Anim = { Fast = 0.12, Normal = 0.2, Slow = 0.35 }
 
-Equipment.Slots = { "Tool", "Accessory", "Charm" }
-Equipment.SlotNote = { Tool = "Boosts coins you earn", Accessory = "Boosts house income", Charm = "Makes the Income Jar bigger" }
-Equipment.MaxLevel = 10
-Equipment.StatOrder = { "CoinMult", "IncomeMult", "JarSize" }
-Equipment.StatNames = { CoinMult = "Coin earnings", IncomeMult = "House income", JarSize = "Income Jar size" }
-
--- Rarity order = weak to strong. Sell = coins when sold (shop items sell for 40% of the price instead).
-Equipment.Rarities = {
-	{ Id = "Common", Color = Color3.fromRGB(190, 195, 205), Sell = 40 },
-	{ Id = "Uncommon", Color = Color3.fromRGB(110, 210, 120), Sell = 150 },
-	{ Id = "Rare", Color = Color3.fromRGB(90, 160, 255), Sell = 600 },
-	{ Id = "Epic", Color = Color3.fromRGB(190, 110, 255), Sell = 2000 },
-	{ Id = "Legendary", Color = Color3.fromRGB(255, 170, 40), Sell = 8000 },
-	{ Id = "Mythic", Color = Color3.fromRGB(255, 90, 120), Sell = 30000 },
-	{ Id = "Unique", Color = Color3.fromRGB(80, 235, 235), Sell = 100000 },
-}
-Equipment.RarityById = {}
-Equipment.RarityIndex = {}
-for i, r in Equipment.Rarities do
-	Equipment.RarityById[r.Id] = r
-	Equipment.RarityIndex[r.Id] = i
-end
-
--- Drop = the player level whose reward gives this item. Price + ReqLevel = can be bought with coins in the Gear shop.
-Equipment.Items = {
-	{ Id = "RustyBasket", Name = "Rusty Basket", Slot = "Tool", Rarity = "Common", Drop = 2, Desc = "An old basket. Better than bare hands.", Stats = { CoinMult = 0.05 } },
-	{ Id = "CollectorNet", Name = "Collector Net", Slot = "Tool", Rarity = "Uncommon", Price = 1500, ReqLevel = 5, Desc = "A wide net that catches more coins.", Stats = { CoinMult = 0.10 } },
-	{ Id = "GoldenScoop", Name = "Golden Scoop", Slot = "Tool", Rarity = "Rare", Drop = 15, Desc = "Scoops coins by the handful.", Stats = { CoinMult = 0.20 } },
-	{ Id = "StarHarvester", Name = "Star Harvester", Slot = "Tool", Rarity = "Epic", Drop = 30, Desc = "Pulls coins out of thin air.", Stats = { CoinMult = 0.35 } },
-
-	{ Id = "LuckyScarf", Name = "Lucky Scarf", Slot = "Accessory", Rarity = "Common", Drop = 3, Desc = "Warm and a little bit lucky.", Stats = { IncomeMult = 0.05 } },
-	{ Id = "BuilderBelt", Name = "Builder Belt", Slot = "Accessory", Rarity = "Uncommon", Price = 2500, ReqLevel = 8, Desc = "Your furniture works a bit harder.", Stats = { IncomeMult = 0.10 } },
-	{ Id = "ArchitectGlasses", Name = "Architect Glasses", Slot = "Accessory", Rarity = "Rare", Drop = 20, Desc = "See where every coin can come from.", Stats = { IncomeMult = 0.20 } },
-	{ Id = "ComfortCrown", Name = "Comfort Crown", Slot = "Accessory", Rarity = "Epic", Drop = 40, Desc = "A cozy house earns like a palace.", Stats = { IncomeMult = 0.35 } },
-
-	{ Id = "CopperCoin", Name = "Copper Coin Charm", Slot = "Charm", Rarity = "Common", Drop = 4, Desc = "Gives your jar a little more room.", Stats = { JarSize = 0.10 } },
-	{ Id = "PiggyCharm", Name = "Piggy Charm", Slot = "Charm", Rarity = "Uncommon", Price = 2000, ReqLevel = 6, Desc = "A tiny piggy bank for your jar.", Stats = { JarSize = 0.20 } },
-	{ Id = "VaultKey", Name = "Vault Key", Slot = "Charm", Rarity = "Rare", Drop = 25, Desc = "Opens a much bigger jar.", Stats = { JarSize = 0.40 } },
-	{ Id = "HeartOfHome", Name = "Heart of Home", Slot = "Charm", Rarity = "Epic", Drop = 45, Desc = "The warmest charm in the house.", Stats = { JarSize = 0.60, CoinMult = 0.05 } },
-
-	-- Evolved gear (only by evolving; see Equipment.Evolutions)
-	{ Id = "SilverBasket", Name = "Silver Basket", Slot = "Tool", Rarity = "Rare", Desc = "The old basket, polished and reinforced.", Stats = { CoinMult = 0.14 } },
-	{ Id = "SilkScarf", Name = "Silk Scarf", Slot = "Accessory", Rarity = "Rare", Desc = "Lucky and now beautifully soft.", Stats = { IncomeMult = 0.14 } },
-	{ Id = "SilverCoinCharm", Name = "Silver Coin Charm", Slot = "Charm", Rarity = "Rare", Desc = "A shiny charm with real room inside.", Stats = { JarSize = 0.28 } },
-	{ Id = "RoyalScoop", Name = "Royal Scoop", Slot = "Tool", Rarity = "Legendary", Desc = "A scoop fit for a coin king.", Stats = { CoinMult = 0.30 } },
-	{ Id = "MasterGlasses", Name = "Master Glasses", Slot = "Accessory", Rarity = "Legendary", Desc = "Every room becomes a money maker.", Stats = { IncomeMult = 0.30 } },
-	{ Id = "GrandVaultKey", Name = "Grand Vault Key", Slot = "Charm", Rarity = "Legendary", Desc = "Opens the biggest jar in town.", Stats = { JarSize = 0.60 } },
-	{ Id = "CosmicHarvester", Name = "Cosmic Harvester", Slot = "Tool", Rarity = "Mythic", Desc = "Harvests coins from the stars.", Stats = { CoinMult = 0.50 } },
-	{ Id = "ImperialCrown", Name = "Imperial Crown", Slot = "Accessory", Rarity = "Mythic", Desc = "The house earns like an empire.", Stats = { IncomeMult = 0.50 } },
-	{ Id = "HeartOfEverything", Name = "Heart of Everything", Slot = "Charm", Rarity = "Mythic", Desc = "Every home starts with this heart.", Stats = { JarSize = 0.90, CoinMult = 0.08 } },
+-- Typography: {Font, Size}
+Theme.Type = {
+	Heading = { Font = Theme.Font.Black, Size = 22 },
+	Section = { Font = Theme.Font.Bold, Size = 16 },
+	Sub = { Font = Theme.Font.Bold, Size = 14 },
+	Body = { Font = Theme.Font.Regular, Size = 14 },
+	Desc = { Font = Theme.Font.Regular, Size = 12 },
+	Button = { Font = Theme.Font.Bold, Size = 14 },
+	Currency = { Font = Theme.Font.Black, Size = 16 },
+	Item = { Font = Theme.Font.Bold, Size = 16 },
+	Level = { Font = Theme.Font.Black, Size = 14 },
+	Notice = { Font = Theme.Font.Bold, Size = 14 },
+	Small = { Font = Theme.Font.Regular, Size = 11 },
 }
 
--- Evolution: item must be at ItemLevel, player at PlayerLevel, and you pay Coins + Stones. The new item
--- (keeps its slot, worn state and lock) at item level EvolveStartLevel, so it is always better than the old item. Rarity jumps: Common -> Rare, Rare -> Legendary, Epic -> Mythic.
-Equipment.Evolutions = {
-	RustyBasket = { To = "SilverBasket", ItemLevel = 10, PlayerLevel = 12, Coins = 2000, Stones = 20 },
-	LuckyScarf = { To = "SilkScarf", ItemLevel = 10, PlayerLevel = 12, Coins = 2000, Stones = 20 },
-	CopperCoin = { To = "SilverCoinCharm", ItemLevel = 10, PlayerLevel = 12, Coins = 2000, Stones = 20 },
-	GoldenScoop = { To = "RoyalScoop", ItemLevel = 10, PlayerLevel = 30, Coins = 8000, Stones = 40 },
-	ArchitectGlasses = { To = "MasterGlasses", ItemLevel = 10, PlayerLevel = 30, Coins = 8000, Stones = 40 },
-	VaultKey = { To = "GrandVaultKey", ItemLevel = 10, PlayerLevel = 30, Coins = 8000, Stones = 40 },
-	StarHarvester = { To = "CosmicHarvester", ItemLevel = 10, PlayerLevel = 50, Coins = 25000, Stones = 80 },
-	ComfortCrown = { To = "ImperialCrown", ItemLevel = 10, PlayerLevel = 50, Coins = 25000, Stones = 80 },
-	HeartOfHome = { To = "HeartOfEverything", ItemLevel = 10, PlayerLevel = 50, Coins = 25000, Stones = 80 },
+-- Button variants: Bg, Text
+Theme.Variants = {
+	Primary = { Bg = Theme.Colors.Primary, Text = Color3.fromRGB(255, 255, 255) },
+	Secondary = { Bg = Theme.Colors.Secondary, Text = Theme.Colors.OnBright },
+	Success = { Bg = Theme.Colors.Success, Text = Theme.Colors.OnBright }, -- Claim, Collect, Confirm
+	Upgrade = { Bg = Theme.Colors.Accent, Text = Theme.Colors.OnBright }, -- Learn, Upgrade, Evolve
+	Premium = { Bg = Theme.Colors.Premium, Text = Theme.Colors.OnBright }, -- gems / special
+	Danger = { Bg = Theme.Colors.Bad, Text = Theme.Colors.OnBright }, -- Reset, Delete, Close
+	Neutral = { Bg = Theme.Colors.Neutral, Text = Theme.Colors.OnBright }, -- Cancel
+	Icon = { Bg = Theme.Colors.SurfaceAlt, Text = Theme.Colors.Text },
 }
 
--- Enhancement Stones: 2 per player level reward (+1 per 10 levels) and a coin shop
-Equipment.StonePrice = 300
-Equipment.MaxStones = 999
-function Equipment.StonesForLevel(level: number): number
-	if level < 2 then
-		return 0
-	end
-	return 2 + level // 10
-end
+-- Rarity colors (Equipment.Rarities ke same)
+Theme.Rarity = {
+	Common = Color3.fromRGB(190, 195, 205),
+	Uncommon = Color3.fromRGB(110, 210, 120),
+	Rare = Color3.fromRGB(90, 160, 255),
+	Epic = Color3.fromRGB(190, 110, 255),
+	Legendary = Color3.fromRGB(255, 170, 40),
+	Mythic = Color3.fromRGB(255, 90, 120),
+	Unique = Color3.fromRGB(80, 235, 235),
+}
 
-Equipment.ById = {}
-Equipment.DropList = {} -- sorted: { Level, Id }
-for _, def in Equipment.Items do
-	Equipment.ById[def.Id] = def
-	if def.Drop then
-		table.insert(Equipment.DropList, { Level = def.Drop, Id = def.Id })
-	end
-end
-table.sort(Equipment.DropList, function(a, b)
-	return a.Level < b.Level
-end)
-for fromId, evo in Equipment.Evolutions do
-	local target = Equipment.ById[evo.To]
-	if target then
-		target.EvolvedFrom = fromId
-	end
-end
-
-Equipment.EvolveStartLevel = 5
-
--- Cost to raise an item from level `level` to level + 1: coins + stones (nil at max level)
-function Equipment.UpgradeCost(def, level: any)
-	local lv = Equipment.ClampLevel(level)
-	if lv >= Equipment.MaxLevel then
-		return nil
-	end
-	local rar = Equipment.RarityIndex[def.Rarity]
-	return {
-		Coins = math.floor(80 * lv ^ 1.5 * (0.6 + 0.4 * rar)),
-		Stones = 1 + lv // 3,
-	}
-end
-
--- One star per 3 item levels (visual milestone marker)
-function Equipment.Stars(level: any): string
-	return string.rep("*", Equipment.ClampLevel(level) // 3)
-end
-
-function Equipment.ClampLevel(level: any): number
-	return math.clamp(math.floor(tonumber(level) or 1), 1, Equipment.MaxLevel)
-end
-
--- Each item level adds +10% to the item's base stats (Lv 10 = x1.9)
-function Equipment.LevelScale(level: any): number
-	return 1 + 0.10 * (Equipment.ClampLevel(level) - 1)
-end
-
--- Stats of one item at an item level: { CoinMult = 0.05, ... }
-function Equipment.StatsOf(def, level: any)
-	local out = {}
-	local scale = Equipment.LevelScale(level)
-	for stat, value in def.Stats do
-		out[stat] = value * scale
-	end
-	return out
-end
-
--- Total bonus of one stat from everything the player has equipped. data = the saved player data table.
-function Equipment.Bonus(data, stat: string): number
-	if type(data) ~= "table" or type(data.Equipment) ~= "table" then
-		return 0
-	end
-	local r = data.Equipment
-	if type(r.Items) ~= "table" or type(r.Equipped) ~= "table" then
-		return 0
-	end
-	local total = 0
-	for _, slot in Equipment.Slots do
-		local uid = r.Equipped[slot]
-		local item = uid ~= nil and r.Items[uid] or nil
-		local def = type(item) == "table" and Equipment.ById[item.Id] or nil
-		if def and def.Slot == slot then
-			local value = def.Stats[stat]
-			if value then
-				total += value * Equipment.LevelScale(item.Lv)
-			end
-		end
-	end
-	return total
-end
-
-function Equipment.SellValue(def): number
-	if def.Price then
-		return math.floor(def.Price * 0.4)
-	end
-	return Equipment.RarityById[def.Rarity].Sell
-end
-
--- The next item the player will get from a level reward (nil if none left)
-function Equipment.NextDrop(claimedLevel: any)
-	local lv = tonumber(claimedLevel) or 1
-	for _, drop in Equipment.DropList do
-		if drop.Level > lv then
-			return drop.Level, Equipment.ById[drop.Id]
-		end
-	end
-	return nil, nil
-end
-
-function Equipment.SourceText(def): string
-	if def.EvolvedFrom then
-		return `Evolved from {Equipment.ById[def.EvolvedFrom].Name}`
-	end
-	if def.Drop then
-		return `Reward for reaching player level {def.Drop}`
-	end
-	if def.Price then
-		return `Gear shop: {def.Price} coins (player level {def.ReqLevel})`
-	end
-	return "Special reward"
-end
-
--- "+5% Coin earnings"
-function Equipment.StatLine(stat: string, value: number): string
-	local pct = math.floor(value * 1000 + 0.5) / 10
-	return `{pct >= 0 and "+" or ""}{pct}% {Equipment.StatNames[stat]}`
-end
-
-return Equipment
+return Theme
 '@
-Overwrite-ProjectFile 'src/shared/Equipment.luau' $f_equipment
-
-$f_equipservice = @'
---!nonstrict
--- EquipmentService (change2 / Module 38): inventory + equipment. SERVER decides everything; client only shows.
--- Data: data.Equipment = { Items = { ["i1"] = { Id, Lv, Locked } }, Equipped = { Tool = uid, ... }, Granted = { [itemId] = true }, NextUid }.
--- Sources: player level rewards (Equipment.Items[].Drop, given when the level reward is claimed), Gear shop (coins), nothing random.
--- Effects: coin earnings (DataService.GetMultiplier, added), house income + Income Jar size (IncomeService uses Equipment.Bonus).
--- change3: item level Upgrade (coins + stones), Evolve (next rarity), BuyStone. Stones: data.Materials.Stone, 2 per claimed player level.
--- Replicate: remotes EquipData (state), EquipAction (Equip / Unequip / Lock / Sell / Buy / Upgrade / Evolve / BuyStone), EquipRequest, EquipFX (effects).
--- Forgiving: gear is never lost when coins run out. Selling asks for a confirm on the client; Locked items cannot be sold.
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Equipment = require(ReplicatedStorage.Shared.Equipment)
-
-local EquipmentService = {}
-
-local DataService
-local remotes
-local lastAction = {} -- [Player] = os.clock() (spam guard)
-local ACTIONS = { Equip = true, Unequip = true, Lock = true, Sell = true, Buy = true, Upgrade = true, Evolve = true, BuyStone = true }
-
-local function notify(player: Player, text: string)
-	if remotes and remotes:FindFirstChild("Notify") then
-		remotes.Notify:FireClient(player, text)
-	end
-end
-
--- Keeps data.Equipment in a safe shape (old saves, bad values) and returns it
-local function record(player: Player)
-	local data = DataService.GetData(player)
-	if not data then
-		return nil
-	end
-	if type(data.Equipment) ~= "table" then
-		data.Equipment = {}
-	end
-	local r = data.Equipment
-	if type(r.Items) ~= "table" then
-		r.Items = {}
-	end
-	if type(r.Equipped) ~= "table" then
-		r.Equipped = {}
-	end
-	if type(r.Granted) ~= "table" then
-		r.Granted = {}
-	end
-	r.NextUid = math.max(1, math.floor(tonumber(r.NextUid) or 1))
-	r.StonesTo = math.max(0, math.floor(tonumber(r.StonesTo) or 0)) -- highest level whose stones were given
-	if type(data.Materials) ~= "table" then
-		data.Materials = {}
-	end
-	local stones = tonumber(data.Materials.Stone) or 0
-	if stones ~= stones or stones < 0 then
-		stones = 0
-	end
-	data.Materials.Stone = math.min(Equipment.MaxStones, math.floor(stones))
-
-	for uid, item in r.Items do
-		if type(uid) ~= "string" or type(item) ~= "table" or not Equipment.ById[item.Id] then
-			r.Items[uid] = nil
-		else
-			item.Lv = Equipment.ClampLevel(item.Lv)
-			item.Locked = item.Locked == true
-		end
-	end
-	for _, slot in Equipment.Slots do
-		local uid = r.Equipped[slot]
-		if uid ~= nil then
-			local item = r.Items[uid]
-			if not item or Equipment.ById[item.Id].Slot ~= slot then
-				r.Equipped[slot] = nil
-			end
-		end
-	end
-	return r, data
-end
-
-local function playerLevel(data): number
-	local lv = type(data.Level) == "table" and tonumber(data.Level.Lv) or 1
-	return math.max(1, math.floor(lv))
-end
-
-local function bonuses(data)
-	local out = {}
-	for _, stat in Equipment.StatOrder do
-		out[stat] = Equipment.Bonus(data, stat)
-	end
-	return out
-end
-
-local function push(player: Player)
-	local r, data = record(player)
-	if not r or not player.Parent then
-		return
-	end
-	local bonus = bonuses(data)
-	player:SetAttribute("EqCoin", bonus.CoinMult)
-	player:SetAttribute("EqIncome", bonus.IncomeMult)
-	player:SetAttribute("EqJar", bonus.JarSize)
-
-	local items, owned = {}, {}
-	for uid, item in r.Items do
-		table.insert(items, { Uid = uid, Id = item.Id, Lv = item.Lv, Locked = item.Locked })
-		owned[item.Id] = true
-	end
-	table.sort(items, function(a, b)
-		return (tonumber(string.sub(a.Uid, 2)) or 0) < (tonumber(string.sub(b.Uid, 2)) or 0)
-	end)
-	remotes.EquipData:FireClient(player, {
-		Items = items,
-		Equipped = table.clone(r.Equipped),
-		Owned = owned,
-		Bonus = bonus,
-		Stones = data.Materials.Stone,
-	})
-end
-
-local function addItem(r, id: string): string
-	local uid = "i" .. r.NextUid
-	r.NextUid += 1
-	r.Items[uid] = { Id = id, Lv = 1, Locked = false }
-	return uid
-end
-
-local function isEquipped(r, uid: string): boolean
-	for _, slot in Equipment.Slots do
-		if r.Equipped[slot] == uid then
-			return true
-		end
-	end
-	return false
-end
-
--- Gives every level-reward item the player has already claimed (once each, tracked in Granted)
-local function grantDue(player: Player)
-	local r, data = record(player)
-	if not r then
-		return
-	end
-	local claimed = type(data.Level) == "table" and tonumber(data.Level.Claimed) or 0
-	local names = {}
-	for _, drop in Equipment.DropList do
-		if claimed >= drop.Level and not r.Granted[drop.Id] then
-			r.Granted[drop.Id] = true
-			local def = Equipment.ById[drop.Id]
-			local uid = addItem(r, drop.Id)
-			if r.Equipped[def.Slot] == nil then
-				r.Equipped[def.Slot] = uid -- empty slot: wear it right away
-			end
-			table.insert(names, def.Name)
-		end
-	end
-	local stones = 0
-	for level = r.StonesTo + 1, math.min(claimed, 50) do
-		stones += Equipment.StonesForLevel(level)
-	end
-	if claimed > r.StonesTo then
-		r.StonesTo = math.min(claimed, 50)
-		data.Materials.Stone = math.min(Equipment.MaxStones, data.Materials.Stone + stones)
-	end
-	if #names > 0 or stones > 0 then
-		local text = #names > 0 and `New gear: {table.concat(names, ", ")}. ` or ""
-		if stones > 0 then
-			text ..= `+{stones} Enhancement Stones. `
-		end
-		notify(player, text .. "Open Gear to use them.")
-		task.spawn(DataService.Save, player)
-	end
-	push(player)
-end
-
-local function onAction(player: Player, action: any, arg: any)
-	if type(action) ~= "string" or not ACTIONS[action] or type(arg) ~= "string" or #arg > 24 then
-		return
-	end
-	local now = os.clock()
-	if lastAction[player] and now - lastAction[player] < 0.15 then
-		return
-	end
-	lastAction[player] = now
-
-	local r, data = record(player)
-	if not r then
-		return
-	end
-
-	if action == "Buy" then
-		local def = Equipment.ById[arg]
-		if not def or not def.Price then
-			return
-		end
-		for _, item in r.Items do
-			if item.Id == arg then
-				notify(player, "You already own that item.")
-				return
-			end
-		end
-		if playerLevel(data) < (def.ReqLevel or 1) then
-			notify(player, `Reach player level {def.ReqLevel} to buy {def.Name}.`)
-			return
-		end
-		if not DataService.TrySpend(player, def.Price) then
-			notify(player, "Not enough coins.")
-			return
-		end
-		local uid = addItem(r, arg)
-		if r.Equipped[def.Slot] == nil then
-			r.Equipped[def.Slot] = uid
-		end
-		notify(player, `Bought {def.Name}!`)
-	elseif action == "BuyStone" then
-		local n = tonumber(arg)
-		if n ~= 1 and n ~= 5 then
-			return
-		end
-		if data.Materials.Stone + n > Equipment.MaxStones then
-			notify(player, "You cannot carry that many stones.")
-			return
-		end
-		if not DataService.TrySpend(player, Equipment.StonePrice * n) then
-			notify(player, "Not enough coins.")
-			return
-		end
-		data.Materials.Stone += n
-		notify(player, `Bought {n} Enhancement Stone{n > 1 and "s" or ""}.`)
-	elseif action == "Unequip" then
-		if not table.find(Equipment.Slots, arg) or r.Equipped[arg] == nil then
-			return
-		end
-		r.Equipped[arg] = nil
-	else
-		local item = string.match(arg, "^i%d+$") and r.Items[arg] or nil
-		if not item then
-			return
-		end
-		local def = Equipment.ById[item.Id]
-		if action == "Equip" then
-			r.Equipped[def.Slot] = arg
-			notify(player, `Equipped {def.Name}.`)
-		elseif action == "Upgrade" then
-			local cost = Equipment.UpgradeCost(def, item.Lv)
-			if not cost then
-				notify(player, `{def.Name} is already at max level.`)
-				return
-			end
-			if DataService.GetCoins(player) < cost.Coins or data.Materials.Stone < cost.Stones then
-				notify(player, `Upgrade needs {cost.Coins} coins and {cost.Stones} stones.`)
-				return
-			end
-			if not DataService.TrySpend(player, cost.Coins) then
-				return
-			end
-			data.Materials.Stone -= cost.Stones
-			item.Lv += 1
-			notify(player, `{def.Name} is now item level {item.Lv}!`)
-			remotes.EquipFX:FireClient(player, "Upgrade", arg, item.Lv)
-		elseif action == "Evolve" then
-			local evo = Equipment.Evolutions[item.Id]
-			if not evo then
-				notify(player, "This item cannot evolve.")
-				return
-			end
-			if item.Lv < evo.ItemLevel then
-				notify(player, `Reach item level {evo.ItemLevel} first.`)
-				return
-			end
-			if playerLevel(data) < evo.PlayerLevel then
-				notify(player, `Reach player level {evo.PlayerLevel} to evolve this item.`)
-				return
-			end
-			if DataService.GetCoins(player) < evo.Coins or data.Materials.Stone < evo.Stones then
-				notify(player, `Evolution needs {evo.Coins} coins and {evo.Stones} stones.`)
-				return
-			end
-			if not DataService.TrySpend(player, evo.Coins) then
-				return
-			end
-			data.Materials.Stone -= evo.Stones
-			item.Id = evo.To
-			item.Lv = Equipment.EvolveStartLevel
-			notify(player, `{def.Name} evolved into {Equipment.ById[evo.To].Name}!`)
-			remotes.EquipFX:FireClient(player, "Evolve", arg, item.Lv)
-		elseif action == "Lock" then
-			item.Locked = not item.Locked
-		elseif action == "Sell" then
-			if isEquipped(r, arg) then
-				notify(player, "Unequip it before selling.")
-				return
-			end
-			if item.Locked then
-				notify(player, "That item is locked. Unlock it first.")
-				return
-			end
-			local value = Equipment.SellValue(def)
-			r.Items[arg] = nil
-			DataService.AddCoins(player, value, true)
-			notify(player, `Sold {def.Name} for {value} coins.`)
-		end
-	end
-
-	push(player)
-	task.spawn(DataService.Save, player)
-end
-
-function EquipmentService.Init(dataService)
-	DataService = dataService
-	remotes = ReplicatedStorage:WaitForChild("Remotes")
-
-	for _, name in { "EquipData", "EquipAction", "EquipRequest", "EquipFX" } do
-		if not remotes:FindFirstChild(name) then
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = name
-			remote.Parent = remotes
-		end
-	end
-
-	remotes.EquipAction.OnServerEvent:Connect(onAction)
-	remotes.EquipRequest.OnServerEvent:Connect(function(player)
-		local now = os.clock()
-		if lastAction[player] and now - lastAction[player] < 0.15 then
-			return
-		end
-		lastAction[player] = now
-		push(player)
-	end)
-
-	-- Equipped Tool adds to the coin multiplier (ADD, like pets and levels)
-	local baseMultiplier = DataService.GetMultiplier
-	DataService.GetMultiplier = function(player)
-		local value = baseMultiplier(player)
-		return value + Equipment.Bonus(DataService.GetData(player), "CoinMult")
-	end
-
-	DataService.OnLoaded(function(player)
-		grantDue(player)
-		player:GetAttributeChangedSignal("PlayerClaimed"):Connect(function()
-			grantDue(player)
-		end)
-	end)
-
-	Players.PlayerRemoving:Connect(function(player)
-		lastAction[player] = nil
-	end)
-end
-
-return EquipmentService
-'@
-Overwrite-ProjectFile 'src/server/Services/EquipmentService.luau' $f_equipservice
-
-Info "Step 2/3: client file (EquipmentUI.luau)"
-$f_equipui = @'
---!nonstrict
--- EquipmentUI (change2 / Module 38): "Gear" button + panel. 3 slot cards, inventory list (filter + sorted by rarity),
--- item details with compare against what you wear, Equip / Unequip / Lock / Sell, and a coin Gear shop tab.
--- change3: Upgrade (coins + Enhancement Stones, shows next-level stats), Evolve (next rarity), stone shop, upgrade / evolve effects.
--- Server decides everything (EquipAction remote). Data arrives from the server (EquipData remote).
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Equipment = require(ReplicatedStorage.Shared.Equipment)
-
-local EquipmentUI = {}
-
-local GOLD = Color3.fromRGB(255, 190, 50)
-local GREEN = Color3.fromRGB(80, 200, 110)
-local GREY = Color3.fromRGB(90, 90, 100)
-local PANEL = Color3.fromRGB(24, 26, 34)
-local ROW = Color3.fromRGB(42, 45, 56)
-local ROW_ON = Color3.fromRGB(66, 70, 92)
-local MUTED = Color3.fromRGB(170, 175, 190)
-local WHITE = Color3.new(1, 1, 1)
-local TweenService = game:GetService("TweenService")
-
-local TABS = { "All", "Tool", "Accessory", "Charm", "Shop" }
-
-local function corner(inst: Instance, radius: number?)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 8)
-	c.Parent = inst
-end
-
-local function label(parent: Instance, text: string, size: number, color: Color3, font: Enum.Font?)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.Font = font or Enum.Font.GothamBold
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = parent
-	return l
-end
-
-local function button(parent: Instance, text: string, color: Color3)
-	local b = Instance.new("TextButton")
-	b.BackgroundColor3 = color
-	b.Text = text
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 14
-	b.TextColor3 = WHITE
-	b.Parent = parent
-	corner(b, 8)
-	return b
-end
-
-local function hex(c: Color3): string
-	return string.format("#%02x%02x%02x", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255))
-end
-
-local function pct(v: number): number
-	return math.floor(v * 1000 + 0.5) / 10
-end
-
-function EquipmentUI.Init()
-	local player = Players.LocalPlayer
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local dataRemote = remotes:WaitForChild("EquipData")
-	local actionRemote = remotes:WaitForChild("EquipAction")
-	local requestRemote = remotes:WaitForChild("EquipRequest")
-	local fxRemote = remotes:WaitForChild("EquipFX")
-
-	local state = { Items = {}, Equipped = {}, Owned = {}, Bonus = {}, Stones = 0 }
-	local byUid = {}
-	local filter = "All"
-	local selected = nil -- inventory uid
-	local selectedShop = nil -- shop item id
-	local sellArmed = nil
-
-	-- MenuBar finds the first TextButton of this gui as the toggle and the panel by name
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "HousefullEquipment"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 6
-	gui.Parent = player:WaitForChild("PlayerGui")
-
-	local toggle = button(gui, "Gear", Color3.fromRGB(70, 100, 170))
-	toggle.Name = "EquipToggle"
-	toggle.Size = UDim2.fromOffset(100, 40)
-
-	local panel = Instance.new("Frame")
-	panel.Name = "EquipPanel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(580, 570)
-	panel.BackgroundColor3 = PANEL
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, 12)
-
-	local title = label(panel, "Gear", 22, WHITE)
-	title.Position = UDim2.fromOffset(16, 10)
-	title.Size = UDim2.new(1, -80, 0, 28)
-
-	local close = button(panel, "X", Color3.fromRGB(70, 72, 84))
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 12)
-	close.Size = UDim2.fromOffset(30, 30)
-
-	local bonusText = label(panel, "", 14, GREEN)
-	bonusText.Position = UDim2.fromOffset(16, 40)
-	bonusText.Size = UDim2.new(1, -32, 0, 18)
-
-	local nextText = label(panel, "", 13, MUTED, Enum.Font.Gotham)
-	nextText.Position = UDim2.fromOffset(16, 58)
-	nextText.Size = UDim2.fromOffset(360, 16)
-
-	local stonesText = label(panel, "", 13, GOLD)
-	stonesText.Position = UDim2.fromOffset(384, 58)
-	stonesText.Size = UDim2.fromOffset(180, 16)
-	stonesText.TextXAlignment = Enum.TextXAlignment.Right
-
-	-- Slot cards ---------------------------------------------------------
-	local slotCards = {}
-	for i, slot in Equipment.Slots do
-		local card = Instance.new("TextButton")
-		card.AutoButtonColor = true
-		card.Text = ""
-		card.BackgroundColor3 = ROW
-		card.Position = UDim2.fromOffset(16 + (i - 1) * 184, 82)
-		card.Size = UDim2.fromOffset(172, 70)
-		card.Parent = panel
-		corner(card, 8)
-		local head = label(card, slot, 12, MUTED, Enum.Font.GothamBold)
-		head.Position = UDim2.fromOffset(10, 6)
-		head.Size = UDim2.new(1, -20, 0, 14)
-		local name = label(card, "Empty", 14, WHITE)
-		name.Position = UDim2.fromOffset(10, 22)
-		name.Size = UDim2.new(1, -20, 0, 20)
-		local stat = label(card, Equipment.SlotNote[slot], 12, MUTED, Enum.Font.Gotham)
-		stat.Position = UDim2.fromOffset(10, 44)
-		stat.Size = UDim2.new(1, -20, 0, 18)
-		slotCards[slot] = { Card = card, Name = name, Stat = stat }
-		card.MouseButton1Click:Connect(function()
-			local uid = state.Equipped[slot]
-			if uid then
-				if filter == "Shop" then
-					filter = "All"
-				end
-				selected = uid
-				sellArmed = nil
-				EquipmentUI._refresh()
-			end
-		end)
-	end
-
-	-- Tabs ----------------------------------------------------------------
-	local tabButtons = {}
-	for i, name in TABS do
-		local b = button(panel, name, ROW)
-		b.Position = UDim2.fromOffset(16 + (i - 1) * 108, 160)
-		b.Size = UDim2.fromOffset(100, 28)
-		b.TextSize = 13
-		tabButtons[name] = b
-		b.MouseButton1Click:Connect(function()
-			filter = name
-			sellArmed = nil
-			EquipmentUI._refresh()
-		end)
-	end
-
-	-- List ----------------------------------------------------------------
-	local list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(16, 196)
-	list.Size = UDim2.fromOffset(262, 358)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 5
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	-- Detail pane ---------------------------------------------------------
-	local detail = Instance.new("Frame")
-	detail.Position = UDim2.fromOffset(290, 196)
-	detail.Size = UDim2.fromOffset(274, 358)
-	detail.BackgroundColor3 = ROW
-	detail.Parent = panel
-	corner(detail, 10)
-
-	local dName = label(detail, "", 18, WHITE)
-	dName.Position = UDim2.fromOffset(12, 8)
-	dName.Size = UDim2.new(1, -24, 0, 24)
-	local dSub = label(detail, "", 13, MUTED)
-	dSub.Position = UDim2.fromOffset(12, 32)
-	dSub.Size = UDim2.new(1, -24, 0, 16)
-
-	local dScroll = Instance.new("ScrollingFrame")
-	dScroll.Position = UDim2.fromOffset(12, 54)
-	dScroll.Size = UDim2.new(1, -24, 0, 142)
-	dScroll.BackgroundTransparency = 1
-	dScroll.BorderSizePixel = 0
-	dScroll.ScrollBarThickness = 4
-	dScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	dScroll.CanvasSize = UDim2.new()
-	dScroll.Parent = detail
-	local dBody = label(dScroll, "", 13, WHITE, Enum.Font.Gotham)
-	dBody.Size = UDim2.new(1, -8, 0, 0)
-	dBody.AutomaticSize = Enum.AutomaticSize.Y
-	dBody.TextWrapped = true
-	dBody.TextYAlignment = Enum.TextYAlignment.Top
-	dBody.RichText = true
-	dBody.TextTruncate = Enum.TextTruncate.None
-
-	local mainBtn = button(detail, "", GREEN)
-	mainBtn.Position = UDim2.fromOffset(12, 204)
-	mainBtn.Size = UDim2.new(1, -24, 0, 28)
-	local upBtn = button(detail, "", Color3.fromRGB(70, 100, 170))
-	upBtn.Position = UDim2.fromOffset(12, 237)
-	upBtn.Size = UDim2.new(1, -24, 0, 28)
-	upBtn.TextSize = 13
-	local evoBtn = button(detail, "", Color3.fromRGB(150, 90, 200))
-	evoBtn.Position = UDim2.fromOffset(12, 270)
-	evoBtn.Size = UDim2.new(1, -24, 0, 28)
-	evoBtn.TextSize = 13
-	local lockBtn = button(detail, "Lock", Color3.fromRGB(80, 84, 110))
-	lockBtn.Position = UDim2.fromOffset(12, 303)
-	lockBtn.Size = UDim2.new(0.5, -16, 0, 28)
-	local sellBtn = button(detail, "Sell", Color3.fromRGB(190, 80, 80))
-	sellBtn.Position = UDim2.new(0.5, 4, 0, 303)
-	sellBtn.Size = UDim2.new(0.5, -16, 0, 28)
-	local hint = label(detail, "", 12, MUTED, Enum.Font.Gotham)
-	hint.Position = UDim2.fromOffset(12, 335)
-	hint.Size = UDim2.new(1, -24, 0, 18)
-
-	-- Effect banner (upgrade = small, evolve = big gold)
-	local banner = label(detail, "", 20, GOLD)
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.45)
-	banner.Size = UDim2.new(1, -20, 0, 40)
-	banner.TextXAlignment = Enum.TextXAlignment.Center
-	banner.TextStrokeTransparency = 0.3
-	banner.ZIndex = 5
-	banner.Visible = false
-	local bannerScale = Instance.new("UIScale")
-	bannerScale.Parent = banner
-
-	local function statLines(def, lv: number): string
-		local lines = {}
-		local stats = Equipment.StatsOf(def, lv)
-		for _, stat in Equipment.StatOrder do
-			if stats[stat] then
-				table.insert(lines, Equipment.StatLine(stat, stats[stat]))
-			end
-		end
-		return table.concat(lines, "\n")
-	end
-
-	-- Difference between this item and what is worn in the same slot (green better, red worse)
-	local function compareLines(def, lv: number, ownUid: string?): string
-		local wornUid = state.Equipped[def.Slot]
-		if wornUid == nil or wornUid == ownUid then
-			return ""
-		end
-		local worn = byUid[wornUid]
-		if not worn then
-			return ""
-		end
-		local wornDef = Equipment.ById[worn.Id]
-		local a, b = Equipment.StatsOf(def, lv), Equipment.StatsOf(wornDef, worn.Lv)
-		local lines = { `<b>Compared with {wornDef.Name}:</b>` }
-		for _, stat in Equipment.StatOrder do
-			local d = (a[stat] or 0) - (b[stat] or 0)
-			if math.abs(d) > 0.0001 then
-				local col = d > 0 and "#78e68c" or "#ff7878"
-				table.insert(lines, `<font color="{col}">{d > 0 and "+" or ""}{pct(d)}% {Equipment.StatNames[stat]}</font>`)
-			end
-		end
-		if #lines == 1 then
-			table.insert(lines, "Same stats.")
-		end
-		return table.concat(lines, "\n")
-	end
-
-	local function showEmpty(text: string)
-		dName.Text = text
-		dName.TextColor3 = MUTED
-		dSub.Text = ""
-		dBody.Text = ""
-		mainBtn.Visible, upBtn.Visible, evoBtn.Visible, lockBtn.Visible, sellBtn.Visible = false, false, false, false, false
-		hint.Text = ""
-	end
-
-	local function setBtn(btn, text: string, color: Color3)
-		btn.Text = text
-		btn.BackgroundColor3 = color
-		btn.Visible = true
-	end
-
-	local function refreshDetail()
-		mainBtn.Visible, upBtn.Visible, evoBtn.Visible, lockBtn.Visible, sellBtn.Visible = true, false, false, true, true
-		if filter == "Shop" then
-			lockBtn.Visible, sellBtn.Visible = false, false
-			local lv = player:GetAttribute("PlayerLevel") or 1
-			if selectedShop == "Stone1" or selectedShop == "Stone5" then
-				local n = selectedShop == "Stone1" and 1 or 5
-				dName.Text, dName.TextColor3 = `Enhancement Stone x{n}`, GOLD
-				dSub.Text = `Material  -  you have {state.Stones}`
-				dBody.Text = "Used to upgrade gear and to evolve it into a higher rarity.\n\nYou also get stones for every player level reward you claim."
-				local cost = Equipment.StonePrice * n
-				setBtn(mainBtn, `Buy for {cost} coins`, GREEN)
-				hint.Text = "Coins are spent only when you press Buy."
-				return
-			end
-			local def = selectedShop and Equipment.ById[selectedShop]
-			if not def then
-				showEmpty("Pick an item to see details")
-				return
-			end
-			local rar = Equipment.RarityById[def.Rarity]
-			dName.Text, dName.TextColor3 = def.Name, rar.Color
-			dSub.Text = `{def.Rarity} {def.Slot}`
-			local body = `{def.Desc}\n\n{statLines(def, 1)}`
-			local cmp = compareLines(def, 1, nil)
-			if cmp ~= "" then
-				body ..= "\n\n" .. cmp
-			end
-			dBody.Text = body
-			if state.Owned[def.Id] then
-				setBtn(mainBtn, "Owned", GREY)
-				hint.Text = "You already own this item."
-			elseif lv < (def.ReqLevel or 1) then
-				setBtn(mainBtn, `Need player level {def.ReqLevel}`, GREY)
-				hint.Text = `You are level {lv}.`
-			else
-				setBtn(mainBtn, `Buy for {def.Price} coins`, GREEN)
-				hint.Text = "Coins are spent only when you press Buy."
-			end
-			return
-		end
-
-		local item = selected and byUid[selected]
-		if not item then
-			showEmpty(#state.Items == 0 and "No gear yet. Reach player level 2!" or "Pick an item to see details")
-			return
-		end
-		local def = Equipment.ById[item.Id]
-		local rar = Equipment.RarityById[def.Rarity]
-		local coins = (player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Coins") and player.leaderstats.Coins.Value) or 0
-		local plv = player:GetAttribute("PlayerLevel") or 1
-		dName.Text, dName.TextColor3 = def.Name .. " " .. Equipment.Stars(item.Lv), rar.Color
-		dSub.Text = `{def.Rarity} {def.Slot}  -  item level {item.Lv}/{Equipment.MaxLevel}`
-
-		local body = `{def.Desc}\n\n<b>Now:</b>\n{statLines(def, item.Lv)}`
-		local cost = Equipment.UpgradeCost(def, item.Lv)
-		if cost then
-			body ..= `\n\n<b>At level {item.Lv + 1}:</b>\n<font color="#78e68c">{statLines(def, item.Lv + 1)}</font>`
-		end
-		local cmp = compareLines(def, item.Lv, item.Uid)
-		if cmp ~= "" then
-			body ..= "\n\n" .. cmp
-		end
-		local evo = Equipment.Evolutions[item.Id]
-		if evo then
-			local to = Equipment.ById[evo.To]
-			body ..= `\n\n<b>Evolves into <font color="{hex(Equipment.RarityById[to.Rarity].Color)}">{to.Name}</font> ({to.Rarity}):</b>\nitem level {evo.ItemLevel}, player level {evo.PlayerLevel}, {evo.Coins} coins, {evo.Stones} stones. Starts at item level {Equipment.EvolveStartLevel}:\n{statLines(to, Equipment.EvolveStartLevel)}`
-		end
-		body ..= `\n\n<font color="{hex(MUTED)}">{Equipment.SourceText(def)}</font>`
-		dBody.Text = body
-
-		local worn = state.Equipped[def.Slot] == item.Uid
-		if worn then
-			setBtn(mainBtn, "Unequip", Color3.fromRGB(110, 114, 140))
-		else
-			setBtn(mainBtn, "Equip", GREEN)
-		end
-
-		if cost then
-			local ok = coins >= cost.Coins and state.Stones >= cost.Stones
-			setBtn(upBtn, `Upgrade to Lv{item.Lv + 1}: {cost.Coins} coins + {cost.Stones} stones`, ok and Color3.fromRGB(70, 100, 170) or GREY)
-		else
-			setBtn(upBtn, "Max item level", GREY)
-		end
-		if evo then
-			local ready = item.Lv >= evo.ItemLevel and plv >= evo.PlayerLevel and coins >= evo.Coins and state.Stones >= evo.Stones
-			setBtn(evoBtn, ready and "Evolve now!" or `Evolve (item Lv{evo.ItemLevel}, player Lv{evo.PlayerLevel})`, ready and Color3.fromRGB(150, 90, 200) or GREY)
-		end
-
-		lockBtn.Text = item.Locked and "Unlock" or "Lock"
-		local value = Equipment.SellValue(def)
-		if worn or item.Locked then
-			sellBtn.Text, sellBtn.BackgroundColor3 = "Sell", GREY
-			hint.Text = worn and "Unequip before selling." or "Locked items cannot be sold."
-		elseif sellArmed == item.Uid then
-			sellBtn.Text, sellBtn.BackgroundColor3 = "Tap to confirm", Color3.fromRGB(220, 70, 70)
-			hint.Text = `Sells for {value} coins. Upgrades are not refunded.`
-		else
-			sellBtn.Text, sellBtn.BackgroundColor3 = `Sell {value}`, Color3.fromRGB(190, 80, 80)
-			hint.Text = ""
-		end
-	end
-
-	local function addRow(order: number, name: string, sub: string, color: Color3, picked: boolean, onClick)
-		local row = Instance.new("TextButton")
-		row.LayoutOrder = order
-		row.Size = UDim2.new(1, -8, 0, 44)
-		row.BackgroundColor3 = picked and ROW_ON or ROW
-		row.Text = ""
-		row.Parent = list
-		corner(row, 8)
-		local bar = Instance.new("Frame")
-		bar.Position = UDim2.fromOffset(6, 6)
-		bar.Size = UDim2.fromOffset(5, 32)
-		bar.BackgroundColor3 = color
-		bar.BorderSizePixel = 0
-		bar.Parent = row
-		corner(bar, 3)
-		local t = label(row, name, 14, WHITE)
-		t.Position = UDim2.fromOffset(18, 4)
-		t.Size = UDim2.new(1, -26, 0, 18)
-		local s = label(row, sub, 12, MUTED, Enum.Font.Gotham)
-		s.Position = UDim2.fromOffset(18, 23)
-		s.Size = UDim2.new(1, -26, 0, 16)
-		row.MouseButton1Click:Connect(onClick)
-	end
-
-	local function refreshList()
-		for _, child in list:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-		if filter == "Shop" then
-			local lv = player:GetAttribute("PlayerLevel") or 1
-			local shop = {}
-			for _, def in Equipment.Items do
-				if def.Price then
-					table.insert(shop, def)
-				end
-			end
-			table.sort(shop, function(a, b)
-				return a.Price < b.Price
-			end)
-			for i, n in { 1, 5 } do
-				local id = `Stone{n}`
-				addRow(i, `Enhancement Stone x{n}`, `{Equipment.StonePrice * n} coins  -  material`, GOLD, selectedShop == id, function()
-					selectedShop = id
-					EquipmentUI._refresh()
-				end)
-			end
-			for i, def in shop do
-				i += 2
-				local sub = state.Owned[def.Id] and "Owned" or `{def.Price} coins  -  level {def.ReqLevel}`
-				if not state.Owned[def.Id] and lv < def.ReqLevel then
-					sub = `Locked until level {def.ReqLevel}`
-				end
-				addRow(i, def.Name, sub, Equipment.RarityById[def.Rarity].Color, selectedShop == def.Id, function()
-					selectedShop = def.Id
-					EquipmentUI._refresh()
-				end)
-			end
-			return
-		end
-		local shown = {}
-		for _, item in state.Items do
-			if filter == "All" or Equipment.ById[item.Id].Slot == filter then
-				table.insert(shown, item)
-			end
-		end
-		-- Sort: rarest first, then higher item level, then name
-		table.sort(shown, function(a, b)
-			local da, db = Equipment.ById[a.Id], Equipment.ById[b.Id]
-			local ra, rb = Equipment.RarityIndex[da.Rarity], Equipment.RarityIndex[db.Rarity]
-			if ra ~= rb then
-				return ra > rb
-			end
-			if a.Lv ~= b.Lv then
-				return a.Lv > b.Lv
-			end
-			return da.Name < db.Name
-		end)
-		for i, item in shown do
-			local def = Equipment.ById[item.Id]
-			local sub = `{def.Rarity} {def.Slot}  Lv{item.Lv}`
-			if item.Lv >= Equipment.MaxLevel and Equipment.Evolutions[item.Id] then
-				sub ..= "  [can evolve]"
-			end
-			if state.Equipped[def.Slot] == item.Uid then
-				sub ..= "  [worn]"
-			end
-			if item.Locked then
-				sub ..= "  [locked]"
-			end
-			addRow(i, def.Name .. " " .. Equipment.Stars(item.Lv), sub, Equipment.RarityById[def.Rarity].Color, selected == item.Uid, function()
-				selected = item.Uid
-				sellArmed = nil
-				EquipmentUI._refresh()
-			end)
-		end
-		if #shown == 0 then
-			local empty = label(list, "Nothing here yet.", 13, MUTED, Enum.Font.Gotham)
-			empty.Size = UDim2.new(1, 0, 0, 24)
-		end
-	end
-
-	function EquipmentUI._refresh()
-		byUid = {}
-		for _, item in state.Items do
-			byUid[item.Uid] = item
-		end
-		if selected and not byUid[selected] then
-			selected = nil
-		end
-		if filter ~= "Shop" and not selected then
-			-- show something useful: the first worn item
-			for _, slot in Equipment.Slots do
-				if state.Equipped[slot] and byUid[state.Equipped[slot]] then
-					selected = state.Equipped[slot]
-					break
-				end
-			end
-		end
-
-		local b = state.Bonus
-		bonusText.Text = `{Equipment.StatLine("CoinMult", b.CoinMult or 0)}   |   {Equipment.StatLine("IncomeMult", b.IncomeMult or 0)}   |   {Equipment.StatLine("JarSize", b.JarSize or 0)}`
-		stonesText.Text = `Stones: {state.Stones}`
-		local claimed = player:GetAttribute("PlayerClaimed") or 1
-		local level, def = Equipment.NextDrop(claimed)
-		nextText.Text = def and `Next gear reward: {def.Name} at player level {level}` or "You have every level-reward gear piece."
-
-		for slot, ui in slotCards do
-			local uid = state.Equipped[slot]
-			local item = uid and byUid[uid]
-			if item then
-				local def2 = Equipment.ById[item.Id]
-				ui.Name.Text = def2.Name .. " " .. Equipment.Stars(item.Lv)
-				ui.Name.TextColor3 = Equipment.RarityById[def2.Rarity].Color
-				ui.Stat.Text = statLines(def2, item.Lv):gsub("\n", ", ")
-			else
-				ui.Name.Text = "Empty"
-				ui.Name.TextColor3 = MUTED
-				ui.Stat.Text = Equipment.SlotNote[slot]
-			end
-		end
-		for name, tab in tabButtons do
-			tab.BackgroundColor3 = name == filter and Color3.fromRGB(70, 100, 170) or ROW
-		end
-		refreshList()
-		refreshDetail()
-	end
-
-	mainBtn.MouseButton1Click:Connect(function()
-		if filter == "Shop" then
-			if selectedShop == "Stone1" or selectedShop == "Stone5" then
-				actionRemote:FireServer("BuyStone", selectedShop == "Stone1" and "1" or "5")
-				return
-			end
-			local def = selectedShop and Equipment.ById[selectedShop]
-			if def and not state.Owned[def.Id] and (player:GetAttribute("PlayerLevel") or 1) >= (def.ReqLevel or 1) then
-				actionRemote:FireServer("Buy", def.Id)
-			end
-			return
-		end
-		local item = selected and byUid[selected]
-		if not item then
-			return
-		end
-		local def = Equipment.ById[item.Id]
-		if state.Equipped[def.Slot] == item.Uid then
-			actionRemote:FireServer("Unequip", def.Slot)
-		else
-			actionRemote:FireServer("Equip", item.Uid)
-		end
-	end)
-	upBtn.MouseButton1Click:Connect(function()
-		if filter ~= "Shop" and selected and byUid[selected] then
-			actionRemote:FireServer("Upgrade", selected)
-		end
-	end)
-	evoBtn.MouseButton1Click:Connect(function()
-		if filter ~= "Shop" and selected and byUid[selected] then
-			actionRemote:FireServer("Evolve", selected)
-		end
-	end)
-	lockBtn.MouseButton1Click:Connect(function()
-		if selected and byUid[selected] then
-			actionRemote:FireServer("Lock", selected)
-		end
-	end)
-	sellBtn.MouseButton1Click:Connect(function()
-		local item = selected and byUid[selected]
-		if not item or item.Locked then
-			return
-		end
-		local def = Equipment.ById[item.Id]
-		if state.Equipped[def.Slot] == item.Uid then
-			return
-		end
-		if sellArmed == item.Uid then
-			sellArmed = nil
-			actionRemote:FireServer("Sell", item.Uid)
-		else
-			sellArmed = item.Uid
-			local mine = item.Uid
-			task.delay(3, function()
-				if sellArmed == mine then
-					sellArmed = nil
-					EquipmentUI._refresh()
-				end
-			end)
-			EquipmentUI._refresh()
-		end
-	end)
-
-	toggle.MouseButton1Click:Connect(function()
-		panel.Visible = not panel.Visible
-		if panel.Visible then
-			requestRemote:FireServer()
-		end
-	end)
-	close.MouseButton1Click:Connect(function()
-		panel.Visible = false
-	end)
-
-	dataRemote.OnClientEvent:Connect(function(data)
-		if type(data) ~= "table" then
-			return
-		end
-		state = {
-			Items = data.Items or {},
-			Equipped = data.Equipped or {},
-			Owned = data.Owned or {},
-			Bonus = data.Bonus or {},
-			Stones = data.Stones or 0,
-		}
-		EquipmentUI._refresh()
-	end)
-	-- Effects: upgrade = quick pop, evolve = big gold banner (ordinary vs rare presentation)
-	local fxToken = 0
-	fxRemote.OnClientEvent:Connect(function(kind, uid, lv)
-		local evolve = kind == "Evolve"
-		fxToken += 1
-		local mine = fxToken
-		banner.Text = evolve and "EVOLVED!" or `UPGRADED!  Lv {lv}`
-		banner.TextColor3 = evolve and GOLD or GREEN
-		banner.TextSize = evolve and 30 or 20
-		banner.Visible = true
-		bannerScale.Scale = 0.5
-		TweenService:Create(bannerScale, TweenInfo.new(evolve and 0.5 or 0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		if evolve then
-			detail.BackgroundColor3 = Color3.fromRGB(90, 70, 40)
-			TweenService:Create(detail, TweenInfo.new(1.2), { BackgroundColor3 = ROW }):Play()
-		end
-		task.delay(evolve and 2.5 or 1.2, function()
-			if fxToken == mine then
-				banner.Visible = false
-			end
-		end)
-	end)
-
-	for _, name in { "PlayerLevel", "PlayerClaimed" } do
-		player:GetAttributeChangedSignal(name):Connect(function()
-			EquipmentUI._refresh()
-		end)
-	end
-
-	EquipmentUI._refresh()
-	requestRemote:FireServer()
-end
-
-return EquipmentUI
-'@
-Overwrite-ProjectFile 'src/client/EquipmentUI.luau' $f_equipui
-
-Info "Step 3/3: Config version + docs"
-Patch-ProjectFile 'src/shared/Config.luau' @(
-    @{ Label = 'version'; Old = 'Version = "0.38.0"'; New = 'Version = "0.39.0"'; Done = 'Version = "0.39.0"' }
+Patch-ProjectFile 'src/shared/Theme.luau' @(
+    @{ Label = 'design tokens'
+       Old = 'return Theme'
+       New = $themeTokens.TrimEnd("`r","`n")
+       Done = 'Theme.Variants = {' }
 )
 
-$o1 = '| 33 | - | Ideas:'
-$n1 = @'
-| 33 | change3.ps1 | Enhancement + Evolution (Module 39): item levels 1-10 with coins + Enhancement Stones, evolve into the next rarity (Common -> Rare, Rare -> Legendary, Epic -> Mythic), stone shop, upgrade / evolve effects |
-| 34 | - | Ideas:
+# =====================================================================
+# 2) Sfx: naye sound names (abhi ek hi click sound, alag pitch / volume)
+# =====================================================================
+$sfxEntries = 'Error = { id = CLICK, volume = 0.4, pitch = 0.7 },' + "`n`t" +
+    '-- change7: UI sounds. Apne asset IDs daalne ho to id = "rbxassetid://..." likho.' + "`n`t" +
+    'Click = { id = CLICK, volume = 0.4, pitch = 1 },' + "`n`t" +
+    'Hover = { id = CLICK, volume = 0.1, pitch = 1.6 },' + "`n`t" +
+    'Confirm = { id = CLICK, volume = 0.45, pitch = 1.3 },' + "`n`t" +
+    'Purchase = { id = CLICK, volume = 0.5, pitch = 1.45 },' + "`n`t" +
+    'Claim = { id = CLICK, volume = 0.5, pitch = 1.7 },' + "`n`t" +
+    'Unlock = { id = CLICK, volume = 0.5, pitch = 1.9 },' + "`n`t" +
+    'Fail = { id = CLICK, volume = 0.35, pitch = 0.75 },' + "`n`t" +
+    'Disabled = { id = CLICK, volume = 0.22, pitch = 0.6 },'
+Patch-ProjectFile 'src/client/Sfx.luau' @(
+    @{ Label = 'ui sounds'
+       Old = 'Error = { id = CLICK, volume = 0.4, pitch = 0.7 },'
+       New = $sfxEntries
+       Done = 'Purchase = { id = CLICK' }
+)
+
+# =====================================================================
+# 3) UIPolish.luau (global polish: purani files ko chhue baghair)
+# =====================================================================
+$uiPolish = @'
+--!nonstrict
+-- UIPolish (change7): har Housefull button ko border, hover, press, sound, disabled-state aur double-click guard deta hai.
+-- Purani UIs ko chhue baghair kaam karta hai (DescendantAdded se naye buttons bhi pakadta hai).
+-- "Unavailable" button: Attribute Disabled = true (UIKit.SetEnabled) ya text "Need..." / "MAX" / "Done" / "Locked".
+-- Aise button par hover / press animation nahi, "Disabled" sound, aur DisabledReason ho to toast me wajah.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Sfx = require(script.Parent.Sfx)
+local Toast = require(script.Parent.Toast)
+
+local UIPolish = {}
+
+local HOVER_SCALE = 1.04
+local PRESS_SCALE = 0.94
+local CLICK_LOCK_SECONDS = 0.25
+local TWEEN = TweenInfo.new(Theme.Anim.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SOUND_GAP = { Hover = 0.12, Disabled = 0.25 } -- baqi sounds ka gap 0.04s
+
+local hasMouse = UserInputService.MouseEnabled
+local lastSound = {}
+
+-- Sound clutter se bachne ke liye: ek hi naam ka sound jaldi jaldi nahi bajta
+local function play(name: string)
+	local now = os.clock()
+	local gap = SOUND_GAP[name] or 0.04
+	if lastSound[name] and now - lastSound[name] < gap then
+		return
+	end
+	lastSound[name] = now
+	Sfx.Play(name)
+end
+
+local function isUnavailable(button): boolean
+	if button:GetAttribute("Disabled") == true then
+		return true
+	end
+	local text = button.Text
+	if text == "MAX" or text == "Done" then
+		return true
+	end
+	return string.sub(text, 1, 4) == "Need" or string.find(text, "Locked", 1, true) ~= nil
+end
+
+-- Button ke text se sound ka type
+local function soundFor(button): string
+	local text = string.lower(button.Text)
+	if string.find(text, "^claim") or string.find(text, "^collect") then
+		return "Claim"
+	end
+	for _, prefix in { "^learn", "^buy", "^upgrade", "^evolve", "^unlock", "^spin" } do
+		if string.find(text, prefix) then
+			return "Purchase"
+		end
+	end
+	if string.find(text, "^confirm") or string.find(text, "tap again", 1, true) then
+		return "Confirm"
+	end
+	return "Click"
+end
+
+local function polish(button)
+	if not button:IsA("TextButton") or button.Name == "NoPolish" then
+		return
+	end
+	if button:GetAttribute("Polished") then
+		return
+	end
+	button:SetAttribute("Polished", true)
+
+	local scale = Instance.new("UIScale")
+	scale.Name = "PolishScale"
+	scale.Parent = button
+
+	-- Halka border (sirf agar button pe apna UIStroke nahi aur background dikhta hai)
+	local stroke = nil
+	if not button:FindFirstChildOfClass("UIStroke") and button.BackgroundTransparency < 0.9 then
+		stroke = Instance.new("UIStroke")
+		stroke.Name = "PolishStroke"
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = Color3.new(0, 0, 0)
+		stroke.Transparency = 0.78
+		stroke.Thickness = 1
+		stroke.Parent = button
+	end
+
+	local hovering = false
+	local function to(value)
+		TweenService:Create(scale, TWEEN, { Scale = value }):Play()
+	end
+	local function glow(on: boolean)
+		if stroke then
+			local goal = if on then { Transparency = 0.35, Thickness = 2, Color = Color3.new(1, 1, 1) } else { Transparency = 0.78, Thickness = 1, Color = Color3.new(0, 0, 0) }
+			TweenService:Create(stroke, TWEEN, goal):Play()
+		end
+	end
+
+	if hasMouse then
+		button.MouseEnter:Connect(function()
+			if isUnavailable(button) then
+				return
+			end
+			hovering = true
+			to(HOVER_SCALE)
+			glow(true)
+			play("Hover")
+		end)
+		button.MouseLeave:Connect(function()
+			hovering = false
+			to(1)
+			glow(false)
+		end)
+	end
+	button.MouseButton1Down:Connect(function()
+		if isUnavailable(button) then
+			return
+		end
+		to(PRESS_SCALE)
+	end)
+	button.MouseButton1Up:Connect(function()
+		to(if hovering then HOVER_SCALE else 1)
+	end)
+
+	-- Click: sound + chhota lock taake double-click se duplicate action na ho
+	button.Activated:Connect(function()
+		if isUnavailable(button) then
+			local reason = button:GetAttribute("DisabledReason")
+			if type(reason) == "string" and reason ~= "" then
+				Toast.Show(reason)
+			else
+				play("Disabled")
+			end
+			return
+		end
+		play(soundFor(button))
+		if button:GetAttribute("Locked") then
+			return
+		end
+		button:SetAttribute("Locked", true)
+		button.Interactable = false
+		task.delay(CLICK_LOCK_SECONDS, function()
+			if button.Parent then
+				button.Interactable = true
+			end
+			button:SetAttribute("Locked", nil)
+		end)
+	end)
+end
+
+local function watch(gui)
+	if not gui:IsA("ScreenGui") or string.sub(gui.Name, 1, 9) ~= "Housefull" then
+		return
+	end
+	for _, d in gui:GetDescendants() do
+		polish(d)
+	end
+	gui.DescendantAdded:Connect(polish)
+end
+
+function UIPolish.Init()
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	for _, gui in playerGui:GetChildren() do
+		watch(gui)
+	end
+	playerGui.ChildAdded:Connect(watch)
+end
+
+return UIPolish
 '@
+Replace-IfOld 'src/client/UIPolish.luau' $uiPolish 'UIPolish (change19)' 'UIPolish (change7)'
+
+# =====================================================================
+# 4) src/client/UIKit.luau : reusable components
+# =====================================================================
+$uiKit = @'
+--!nonstrict
+-- UIKit (change7): reusable UI components. Nayi screens inhi se banao taake poora game ek jaisa dikhe.
+-- Colors / sizes / fonts Theme se aate hain (src/shared/Theme.luau). Hover / press / sound UIPolish deta hai.
+--
+--   local UIKit = require(script.Parent.UIKit)
+--   local b = UIKit.Button(parent, { Text = "Claim", Variant = "Success", OnClick = function() ... end })
+--   UIKit.SetEnabled(b, coins >= cost, "Need 500 coins")     -- disabled + wajah (click par toast)
+--   local bar = UIKit.ProgressBar(parent, {}); bar.Set(30, 100)
+--   UIKit.Confirm({ Title = "Reset?", Body = "...", ConfirmText = "Reset", Variant = "Danger", OnConfirm = function() end })
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Sfx = require(script.Parent.Sfx)
+local Toast = require(script.Parent.Toast)
+
+local UIKit = {}
+
+local function corner(inst, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or Theme.Radii.Md)
+	c.Parent = inst
+	return c
+end
+
+local function stroke(inst, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = color
+	s.Thickness = thickness or 1
+	s.Transparency = transparency or 0
+	s.Parent = inst
+	return s
+end
+
+local function tween(inst, props, duration)
+	local t = TweenService:Create(inst, TweenInfo.new(duration or Theme.Anim.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+	t:Play()
+	return t
+end
+
+local function playerGui()
+	return Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+UIKit.Corner = corner
+UIKit.Stroke = stroke
+UIKit.Tween = tween
+
+-- ---------------------------------------------------------------- Text
+-- style = Theme.Type ka naam (Heading, Section, Sub, Body, Desc, Button, Currency, Item, Level, Notice, Small)
+function UIKit.Text(parent, text, style, color)
+	local t = Theme.Type[style or "Body"] or Theme.Type.Body
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.Font = t.Font
+	label.TextSize = t.Size
+	label.TextColor3 = color or Theme.Colors.Text
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Parent = parent
+	return label
+end
+
+-- ---------------------------------------------------------------- Buttons
+local function variantOf(button)
+	return Theme.Variants[button:GetAttribute("Variant") or "Primary"] or Theme.Variants.Primary
+end
+
+-- Maujooda TextButton ko design system ka variant do
+function UIKit.StyleButton(button, variant)
+	local v = Theme.Variants[variant or "Primary"] or Theme.Variants.Primary
+	button:SetAttribute("Variant", variant or "Primary")
+	button.AutoButtonColor = false
+	button.Font = Theme.Type.Button.Font
+	button.TextSize = Theme.Type.Button.Size
+	button.TextWrapped = true
+	if not button:FindFirstChildOfClass("UICorner") then
+		corner(button, Theme.Radii.Md)
+	end
+	if button:GetAttribute("Disabled") == true then
+		button.BackgroundColor3 = Theme.Colors.Disabled
+		button.TextColor3 = Theme.Colors.DisabledText
+	else
+		button.BackgroundColor3 = v.Bg
+		button.TextColor3 = v.Text
+	end
+	return button
+end
+
+-- props: Text, Variant, Size, Position, LayoutOrder, Name, OnClick, Enabled (false = disabled), Reason
+function UIKit.Button(parent, props)
+	props = props or {}
+	local button = Instance.new("TextButton")
+	button.Name = props.Name or "Button"
+	button.Text = props.Text or ""
+	button.Size = props.Size or UDim2.fromOffset(Theme.Button.Width, Theme.Button.Height)
+	if props.Position then
+		button.Position = props.Position
+	end
+	if props.AnchorPoint then
+		button.AnchorPoint = props.AnchorPoint
+	end
+	button.LayoutOrder = props.LayoutOrder or 0
+	button.Parent = parent
+	UIKit.StyleButton(button, props.Variant)
+	if props.Enabled == false then
+		UIKit.SetEnabled(button, false, props.Reason)
+	end
+	if props.OnClick then
+		button.Activated:Connect(function()
+			if button:GetAttribute("Disabled") == true then
+				return
+			end
+			props.OnClick()
+		end)
+	end
+	return button
+end
+
+-- Disabled: muted rang, hover / press animation nahi (UIPolish), click par reason ka toast
+function UIKit.SetEnabled(button, enabled: boolean, reason: string?)
+	button:SetAttribute("Disabled", not enabled)
+	button:SetAttribute("DisabledReason", if enabled then nil else reason)
+	local v = variantOf(button)
+	if enabled then
+		tween(button, { BackgroundColor3 = v.Bg, TextColor3 = v.Text }, Theme.Anim.Fast)
+	else
+		tween(button, { BackgroundColor3 = Theme.Colors.Disabled, TextColor3 = Theme.Colors.DisabledText }, Theme.Anim.Fast)
+	end
+end
+
+-- Loading: "Loading..." dots, jab tak SetLoading(button, false) na ho input band
+function UIKit.SetLoading(button, on: boolean)
+	if on then
+		if button:GetAttribute("Loading") then
+			return
+		end
+		button:SetAttribute("Loading", true)
+		button:SetAttribute("LoadingText", button.Text)
+		UIKit.SetEnabled(button, false)
+		task.spawn(function()
+			local n = 0
+			while button.Parent and button:GetAttribute("Loading") do
+				n = n % 3 + 1
+				button.Text = "Loading" .. string.rep(".", n)
+				task.wait(0.3)
+			end
+		end)
+	else
+		if not button:GetAttribute("Loading") then
+			return
+		end
+		button:SetAttribute("Loading", nil)
+		button.Text = button:GetAttribute("LoadingText") or button.Text
+		button:SetAttribute("LoadingText", nil)
+		UIKit.SetEnabled(button, true)
+	end
+end
+
+-- Chhota feedback: "success" (hara flash) ya "fail" (halka hilna + sound)
+function UIKit.Flash(button, kind: string)
+	if kind == "success" then
+		Sfx.Play("Confirm")
+		local original = button.BackgroundColor3
+		button.BackgroundColor3 = Theme.Colors.Success
+		tween(button, { BackgroundColor3 = original }, Theme.Anim.Slow)
+	else
+		Sfx.Play("Fail")
+		task.spawn(function()
+			for _, r in { -4, 4, -3, 3, 0 } do
+				tween(button, { Rotation = r }, 0.05).Completed:Wait()
+			end
+		end)
+	end
+end
+
+-- ---------------------------------------------------------------- Cards and panels
+-- props: Name, Size, Height, LayoutOrder, Padding
+function UIKit.Card(parent, props)
+	props = props or {}
+	local card = Instance.new("Frame")
+	card.Name = props.Name or "Card"
+	card.Size = props.Size or UDim2.new(1, 0, 0, props.Height or 72)
+	card.BackgroundColor3 = Theme.Colors.SurfaceAlt
+	card.LayoutOrder = props.LayoutOrder or 0
+	card.Parent = parent
+	corner(card, Theme.Radii.Lg)
+	stroke(card, Theme.Colors.Border, 1, 0.5).Name = "CardStroke"
+	if props.Padding then
+		local pad = Instance.new("UIPadding")
+		local p = UDim.new(0, props.Padding)
+		pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
+		pad.Parent = card
+	end
+	return card
+end
+
+function UIKit.SetSelected(card, selected: boolean)
+	local s = card:FindFirstChild("CardStroke")
+	if s then
+		tween(s, {
+			Color = if selected then Theme.Colors.Primary else Theme.Colors.Border,
+			Thickness = if selected then 2 else 1,
+			Transparency = if selected then 0 else 0.5,
+		}, Theme.Anim.Fast)
+	end
+end
+
+-- Panel: title + close button. Returns panel, content (title ke neeche ka Frame).
+-- props: Name, Size, Title, OnClose
+function UIKit.Panel(parent, props)
+	props = props or {}
+	local panel = Instance.new("Frame")
+	panel.Name = props.Name or "Panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = props.Size or UDim2.fromOffset(420, 500)
+	panel.BackgroundColor3 = Theme.Colors.Surface
+	panel.Visible = false
+	panel.Parent = parent
+	corner(panel, Theme.Radii.Lg)
+	stroke(panel, Theme.Colors.Border, 1, 0.4)
+
+	local title = UIKit.Text(panel, props.Title or "", "Heading")
+	title.Position = UDim2.fromOffset(Theme.Space.L, Theme.Space.M)
+	title.Size = UDim2.new(0.6, 0, 0, 30)
+
+	local close = UIKit.Button(panel, {
+		Name = "Close",
+		Text = "X",
+		Variant = "Danger",
+		Size = UDim2.fromOffset(32, 32),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -Theme.Space.M, 0, Theme.Space.M),
+		OnClick = function()
+			panel.Visible = false
+			if props.OnClose then
+				props.OnClose()
+			end
+		end,
+	})
+	close.Name = "Close"
+
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Position = UDim2.fromOffset(Theme.Space.M, 54)
+	content.Size = UDim2.new(1, -Theme.Space.M * 2, 1, -66)
+	content.Parent = panel
+	return panel, content
+end
+
+-- ---------------------------------------------------------------- Progress bar
+-- props: Height, Color, Markers (0..1 ke numbers: reward milestones), ShowText
+-- Returns { Frame = track, Set = function(value, goal, text) }
+function UIKit.ProgressBar(parent, props)
+	props = props or {}
+	local track = Instance.new("Frame")
+	track.Name = "ProgressBar"
+	track.Size = props.Size or UDim2.new(1, 0, 0, props.Height or 12)
+	track.BackgroundColor3 = Theme.Colors.Track
+	track.Parent = parent
+	corner(track, Theme.Radii.Pill)
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = props.Color or Theme.Colors.Accent
+	fill.Parent = track
+	corner(fill, Theme.Radii.Pill)
+
+	for _, m in props.Markers or {} do
+		local mark = Instance.new("Frame")
+		mark.AnchorPoint = Vector2.new(0.5, 0)
+		mark.Position = UDim2.fromScale(math.clamp(m, 0, 1), 0)
+		mark.Size = UDim2.new(0, 2, 1, 0)
+		mark.BackgroundColor3 = Theme.Colors.Border
+		mark.BorderSizePixel = 0
+		mark.Parent = track
+	end
+
+	local text = nil
+	if props.ShowText then
+		text = UIKit.Text(track, "", "Small")
+		text.Size = UDim2.fromScale(1, 1)
+		text.TextXAlignment = Enum.TextXAlignment.Center
+	end
+
+	local bar = { Frame = track }
+	function bar.Set(value: number, goal: number, label: string?)
+		local ratio = math.clamp(value / math.max(1, goal), 0, 1)
+		tween(fill, {
+			Size = UDim2.fromScale(ratio, 1),
+			BackgroundColor3 = if ratio >= 1 then Theme.Colors.Success else (props.Color or Theme.Colors.Accent),
+		}, Theme.Anim.Normal)
+		if text then
+			text.Text = label or `{math.floor(value)}/{math.floor(goal)}`
+		end
+	end
+	return bar
+end
+
+-- ---------------------------------------------------------------- Toggle
+-- Returns { Button, Set(on, silent), Get() }
+function UIKit.Toggle(parent, initial: boolean, onChanged)
+	local button = Instance.new("TextButton")
+	button.Name = "Toggle"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.Size = UDim2.fromOffset(48, 26)
+	button.Parent = parent
+	corner(button, Theme.Radii.Pill)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(20, 20)
+	knob.AnchorPoint = Vector2.new(0, 0.5)
+	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	knob.Parent = button
+	corner(knob, Theme.Radii.Pill)
+
+	local state = initial == true
+	local api = { Button = button }
+
+	local function render(animate: boolean)
+		local pos = if state then UDim2.new(1, -23, 0.5, 0) else UDim2.new(0, 3, 0.5, 0)
+		local color = if state then Theme.Colors.Success else Theme.Colors.Disabled
+		if animate then
+			tween(knob, { Position = pos }, Theme.Anim.Fast)
+			tween(button, { BackgroundColor3 = color }, Theme.Anim.Fast)
+		else
+			knob.Position = pos
+			button.BackgroundColor3 = color
+		end
+	end
+
+	function api.Set(on: boolean, silent: boolean?)
+		state = on == true
+		render(true)
+		if not silent and onChanged then
+			onChanged(state)
+		end
+	end
+	function api.Get()
+		return state
+	end
+
+	button.Activated:Connect(function()
+		api.Set(not state)
+	end)
+	render(false)
+	return api
+end
+
+-- ---------------------------------------------------------------- Tooltip (mouse hover)
+local tooltipLabel = nil
+
+local function ensureTooltip()
+	if tooltipLabel then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HousefullTooltip"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 60
+	gui.Parent = playerGui()
+
+	tooltipLabel = Instance.new("TextLabel")
+	tooltipLabel.AutomaticSize = Enum.AutomaticSize.XY
+	tooltipLabel.Size = UDim2.fromOffset(0, 0)
+	tooltipLabel.AnchorPoint = Vector2.new(0, 1)
+	tooltipLabel.BackgroundColor3 = Theme.Colors.Surface
+	tooltipLabel.TextColor3 = Theme.Colors.Text
+	tooltipLabel.Font = Theme.Type.Desc.Font
+	tooltipLabel.TextSize = 13
+	tooltipLabel.TextWrapped = true
+	tooltipLabel.Visible = false
+	tooltipLabel.Parent = gui
+	corner(tooltipLabel, Theme.Radii.Sm)
+	stroke(tooltipLabel, Theme.Colors.Border, 1, 0.3)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+	pad.Parent = tooltipLabel
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(240, 200)
+	limit.Parent = tooltipLabel
+end
+
+-- text string ya function (jo string lautaye)
+function UIKit.Tooltip(target, text)
+	ensureTooltip()
+	target.MouseEnter:Connect(function()
+		tooltipLabel.Text = if type(text) == "function" then text() else text
+		tooltipLabel.Position = UDim2.fromOffset(target.AbsolutePosition.X, target.AbsolutePosition.Y - 6)
+		tooltipLabel.Visible = true
+	end)
+	target.MouseLeave:Connect(function()
+		tooltipLabel.Visible = false
+	end)
+end
+
+-- ---------------------------------------------------------------- Rarity
+function UIKit.RarityColor(rarity: string)
+	return Theme.Rarity[rarity] or Theme.Colors.Neutral
+end
+
+function UIKit.RarityBadge(parent, rarity: string)
+	local badge = Instance.new("TextLabel")
+	badge.Name = "RarityBadge"
+	badge.Text = rarity
+	badge.Font = Theme.Type.Small.Font
+	badge.TextSize = Theme.Type.Small.Size
+	badge.TextColor3 = Theme.Colors.OnBright
+	badge.BackgroundColor3 = UIKit.RarityColor(rarity)
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.Size = UDim2.fromOffset(0, 16)
+	badge.Parent = parent
+	corner(badge, Theme.Radii.Pill)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+	pad.Parent = badge
+	return badge
+end
+
+-- ---------------------------------------------------------------- Confirm modal
+-- props: Title, Body, ConfirmText, CancelText, Variant (confirm button), OnConfirm, OnCancel
+-- Returns close function
+function UIKit.Confirm(props)
+	props = props or {}
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HousefullModal"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
+	gui.Parent = playerGui()
+
+	local overlay = Instance.new("Frame")
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+	overlay.BackgroundTransparency = 1
+	overlay.Active = true -- piche ke buttons band
+	overlay.Parent = gui
+	tween(overlay, { BackgroundTransparency = 0.45 }, Theme.Anim.Normal)
+
+	local dialog = Instance.new("Frame")
+	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+	dialog.Position = UDim2.fromScale(0.5, 0.5)
+	dialog.Size = UDim2.fromOffset(340, 0)
+	dialog.AutomaticSize = Enum.AutomaticSize.Y
+	dialog.BackgroundColor3 = Theme.Colors.Surface
+	dialog.Parent = gui
+	corner(dialog, Theme.Radii.Lg)
+	stroke(dialog, Theme.Colors.Border, 1, 0.3)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(360, 600)
+	limit.Parent = dialog
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, Theme.Space.L), UDim.new(0, Theme.Space.L)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, Theme.Space.L), UDim.new(0, Theme.Space.L)
+	pad.Parent = dialog
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, Theme.Space.M)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = dialog
+
+	local title = UIKit.Text(dialog, props.Title or "Are you sure?", "Heading")
+	title.LayoutOrder = 1
+	title.Size = UDim2.new(1, 0, 0, 30)
+
+	local body = UIKit.Text(dialog, props.Body or "", "Body", Theme.Colors.Muted)
+	body.LayoutOrder = 2
+	body.TextWrapped = true
+	body.TextTruncate = Enum.TextTruncate.None
+	body.Size = UDim2.new(1, 0, 0, 0)
+	body.AutomaticSize = Enum.AutomaticSize.Y
+
+	local row = Instance.new("Frame")
+	row.LayoutOrder = 3
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, Theme.Button.Height)
+	row.Parent = dialog
+	local rowList = Instance.new("UIListLayout")
+	rowList.FillDirection = Enum.FillDirection.Horizontal
+	rowList.Padding = UDim.new(0, Theme.Space.S)
+	rowList.SortOrder = Enum.SortOrder.LayoutOrder
+	rowList.Parent = row
+
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.9
+	scale.Parent = dialog
+	TweenService:Create(scale, TweenInfo.new(Theme.Anim.Normal, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+
+	local closed = false
+	local function close()
+		if closed then
+			return
+		end
+		closed = true
+		tween(overlay, { BackgroundTransparency = 1 }, Theme.Anim.Fast)
+		tween(scale, { Scale = 0.9 }, Theme.Anim.Fast)
+		task.delay(Theme.Anim.Fast + 0.02, function()
+			gui:Destroy()
+		end)
+	end
+
+	UIKit.Button(row, {
+		Name = "Cancel",
+		Text = props.CancelText or "Cancel",
+		Variant = "Neutral",
+		LayoutOrder = 1,
+		Size = UDim2.new(0.5, -Theme.Space.S / 2, 1, 0),
+		OnClick = function()
+			close()
+			if props.OnCancel then
+				props.OnCancel()
+			end
+		end,
+	})
+	UIKit.Button(row, {
+		Name = "Confirm",
+		Text = props.ConfirmText or "Confirm",
+		Variant = props.Variant or "Primary",
+		LayoutOrder = 2,
+		Size = UDim2.new(0.5, -Theme.Space.S / 2, 1, 0),
+		OnClick = function()
+			close()
+			if props.OnConfirm then
+				props.OnConfirm()
+			end
+		end,
+	})
+	return close
+end
+
+return UIKit
+'@
+Write-ProjectFile 'src/client/UIKit.luau' $uiKit
+
+# =====================================================================
+# 5) docs/UI_DESIGN_SYSTEM.md
+# =====================================================================
+$uiDoc = @'
+# Housefull - UI Design System
+
+Ye document batata hai ke nayi screen kaise banani hai taake poora game ek jaisa dikhe.
+Tokens `src/shared/Theme.luau` me hain, components `src/client/UIKit.luau` me, hover / press / sound `src/client/UIPolish.luau` me (har button par apne aap lagta hai).
+
+## Tokens (Theme)
+| Token | Kya hai |
+| --- | --- |
+| `Theme.Colors.*` | Surface, SurfaceAlt, Border, Track, Primary, Secondary, Success, Warning, Error, Premium, Disabled, DisabledText, OnBright (+ purane Panel, PanelAlt, Text, Muted, Accent, Good, Bad, Neutral) |
+| `Theme.Space` | XS 4, S 8, M 12, L 16, XL 24 - padding / gap sirf in numbers se |
+| `Theme.Radii` | Sm 6, Md 8, Lg 12, Pill 999 |
+| `Theme.Button` | Height 40, HeightCompact 36, MinTouch 44, Width 110 |
+| `Theme.Anim` | Fast 0.12, Normal 0.2, Slow 0.35 seconds |
+| `Theme.Type` | Heading, Section, Sub, Body, Desc, Button, Currency, Item, Level, Notice, Small ({Font, Size}) |
+| `Theme.Variants` | Primary, Secondary, Success, Upgrade, Premium, Danger, Neutral, Icon ({Bg, Text}) |
+| `Theme.Rarity` | Common, Uncommon, Rare, Epic, Legendary, Mythic, Unique |
+
+## Button ka matlab (rang se samajh aaye)
+| Variant | Kab |
+| --- | --- |
+| Primary | mukhya kaam (Open, Play, Go) |
+| Secondary | madad karne wala kaam |
+| Success | Claim, Collect, Confirm |
+| Upgrade | Learn, Upgrade, Evolve (gold) |
+| Premium | gems / Robux wali cheezen |
+| Danger | Reset, Delete, Close |
+| Neutral | Cancel |
+| Icon | chhota icon button |
+
+## Button states
+| State | Kaise |
+| --- | --- |
+| Default / Hover / Pressed | UIPolish: scale + border glow + sound (mouse par hover, touch par sirf press) |
+| Disabled | `UIKit.SetEnabled(button, false, "Need 500 coins")`: muted rang, animation nahi, click par wajah ka toast |
+| Loading | `UIKit.SetLoading(button, true)` ... `false` |
+| Success / Fail | `UIKit.Flash(button, "success")` / `"fail"` |
+| Locked | text me "Locked" ya "Need ..." likho: UIPolish ise disabled maanta hai. Wajah hamesha dikhao (level, coins) |
+
+## Sounds (Sfx)
+Click, Hover, Confirm, Purchase, Claim, Unlock, Fail, Disabled. Abhi sab ek hi click sound hain (alag pitch). Apne asset IDs `src/client/Sfx.luau` me.
+
+## Nayi screen banane ka tareeka
+```lua
+local UIKit = require(script.Parent.UIKit)
+local panel, content = UIKit.Panel(gui, { Name = "MyPanel", Title = "My Feature", Size = UDim2.fromOffset(420, 500) })
+local card = UIKit.Card(content, { Height = 80 })
+local bar = UIKit.ProgressBar(card, { Markers = { 0.5 } })
+bar.Set(30, 100)
+local claim = UIKit.Button(card, { Text = "Claim", Variant = "Success", OnClick = function() end })
+UIKit.SetEnabled(claim, false, "Reach level 5 first")
+```
+
+## Agla (screens ko ek-ek karke UIKit par lana)
+Skills, Missions, Gear, Bank, Shop, Store, Settings, Upgrades, Facilities. Har module me ek-do screens, taake risk kam rahe.
+'@
+Write-ProjectFile 'docs/UI_DESIGN_SYSTEM.md' $uiDoc
+
+# =====================================================================
+# 6) Version + docs
+# =====================================================================
+Patch-ProjectFile 'src/shared/Config.luau' @(
+    @{ Label = 'version'; Old = 'Version = "0.42.0"'; New = 'Version = "0.43.0"'; Done = 'Version = "0.43.0"' }
+)
+
+$docRow = '| 37 | change7.ps1 | UI Design System (Module 45): Theme tokens, UIKit components (buttons with 8 variants, disabled / loading / flash, cards, panels, progress bars, toggles, tooltips, confirm modal), global button polish (border, hover, press, sounds, disabled reasons), docs/UI_DESIGN_SYSTEM.md |' + "`n" + '| 38 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |'
 Patch-ProjectFile 'docs/GAME_DESIGN.md' @(
-    @{ Label = 'roadmap'; Old = $o1; New = $n1; Done = '| 33 | change3.ps1 |' }
+    @{ Label = 'roadmap row'
+       Old = '| 37 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |'
+       New = $docRow
+       Done = 'UI Design System (Module 45)' }
 )
 
 Write-Host ""
-Ok "change3 complete. Studio me: level claim karo (+stones), Gear kholo, item chuno, Upgrade dabao. Shop tab me stones milte hain."
+Ok "change7 (UI Design System) tayyar. Rojo chalao: rojo serve, phir Studio me Connect."
+Info "Test: kisi button par mouse le jao (halka bada + border), dabao (chhota + sound). 'Need ...' wale button: disabled sound, koi animation nahi."

@@ -14,6 +14,15 @@ local SOUNDS = {
 	Coin = { id = CLICK, volume = 0.35, pitch = 1.25 },
 	Reward = { id = CLICK, volume = 0.5, pitch = 1.6 },
 	Error = { id = CLICK, volume = 0.4, pitch = 0.7 },
+	-- change7: UI sounds. Apne asset IDs daalne ho to id = "rbxassetid://..." likho.
+	Click = { id = CLICK, volume = 0.4, pitch = 1 },
+	Hover = { id = CLICK, volume = 0.1, pitch = 1.6 },
+	Confirm = { id = CLICK, volume = 0.45, pitch = 1.3 },
+	Purchase = { id = CLICK, volume = 0.5, pitch = 1.45 },
+	Claim = { id = CLICK, volume = 0.5, pitch = 1.7 },
+	Unlock = { id = CLICK, volume = 0.5, pitch = 1.9 },
+	Fail = { id = CLICK, volume = 0.35, pitch = 0.75 },
+	Disabled = { id = CLICK, volume = 0.22, pitch = 0.6 },
 }
 
 -- pitchBoost: 0 = normal, 0.1 = 10% tez/unchi

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Skills = require(ReplicatedStorage.Shared.Skills)
 local QuestEvents = require(script.Parent.QuestEvents)
 
 local LevelService = {}
@@ -187,7 +188,7 @@ function LevelService.Init(dataService)
 		end
 		local n = math.clamp(math.floor(tonumber(amount) or 1), 0, 100)
 		if n > 0 then
-			addXp(player, per * n)
+			addXp(player, math.floor(per * n * (1 + Skills.Bonus(DataService.GetData(player), "XPMult")) + 0.5))
 		end
 	end)
 

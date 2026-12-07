@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Equipment = require(ReplicatedStorage.Shared.Equipment)
+local QuestEvents = require(script.Parent.QuestEvents)
 
 local EquipmentService = {}
 
@@ -254,6 +255,7 @@ local function onAction(player: Player, action: any, arg: any)
 			item.Lv += 1
 			notify(player, `{def.Name} is now item level {item.Lv}!`)
 			remotes.EquipFX:FireClient(player, "Upgrade", arg, item.Lv)
+			QuestEvents.Fire(player, "Upgrade", 1)
 		elseif action == "Evolve" then
 			local evo = Equipment.Evolutions[item.Id]
 			if not evo then
@@ -280,6 +282,7 @@ local function onAction(player: Player, action: any, arg: any)
 			item.Lv = Equipment.EvolveStartLevel
 			notify(player, `{def.Name} evolved into {Equipment.ById[evo.To].Name}!`)
 			remotes.EquipFX:FireClient(player, "Evolve", arg, item.Lv)
+			QuestEvents.Fire(player, "Evolve", 1)
 		elseif action == "Lock" then
 			item.Locked = not item.Locked
 		elseif action == "Sell" then
