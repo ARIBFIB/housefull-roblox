@@ -102,4 +102,5 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 49 | change5.ps1 | Animation system: character poses, camera FX, panel pop-in, reward FX, world life, furniture pop, pets, day/night, rain |
 | 50 | change2.ps1 | Animation pass 2: Work pose, dust / landing puffs, resource node + job feedback, region world life, zone weather (snow / sand / motes / sparks), area whoosh, equipped gear visuals |
 | 51 | change3.ps1 | Animation pass 3: buildings (door opens, roof bounce, night door glow), Claim buttons pulse when ready |
-| 52 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 52 | change4.ps1 | Real sounds: downloads Kenney CC0 interface sounds, uploads to Roblox (Open Cloud), Sfx uses shared/SoundIds.luau |
+| 53 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |

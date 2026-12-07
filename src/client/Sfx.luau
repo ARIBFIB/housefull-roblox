@@ -4,7 +4,21 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+
+-- change4: asli sounds shared/SoundIds.luau se (khali ho to neeche wala click sound chalta hai)
+local SoundIds = {}
+do
+	local shared = ReplicatedStorage:WaitForChild("Shared", 10)
+	local module = shared and shared:WaitForChild("SoundIds", 10)
+	if module then
+		local ok, result = pcall(require, module)
+		if ok and type(result) == "table" then
+			SoundIds = result
+		end
+	end
+end
 
 local Sfx = {}
 
@@ -45,10 +59,11 @@ function Sfx.Play(name: string, pitchBoost: number?)
 		return
 	end
 	local sound = Instance.new("Sound")
-	sound.SoundId = def.id
+	local custom = SoundIds[name]
+	sound.SoundId = if custom then custom.Id else def.id
 	local userVolume = Players.LocalPlayer:GetAttribute("SfxVolume") -- Settings slider (0..1)
-	sound.Volume = def.volume * (if type(userVolume) == "number" then userVolume else 1)
-	sound.PlaybackSpeed = def.pitch * (1 + (pitchBoost or 0))
+	sound.Volume = ((custom and custom.Volume) or def.volume) * (if type(userVolume) == "number" then userVolume else 1)
+	sound.PlaybackSpeed = ((custom and custom.Pitch) or def.pitch) * (1 + (pitchBoost or 0))
 	sound.Parent = SoundService
 	sound:Play()
 	Debris:AddItem(sound, 3)
