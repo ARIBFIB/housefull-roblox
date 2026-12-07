@@ -64,6 +64,21 @@ UnlockService.Init(DataService) -- time-based unlocks (change27); StabilityServi
 local WorldService = require(script.Parent.Services.WorldService)
 WorldService.Init(DataService, PlotService) -- open world (change28); StabilityService se pehle
 
+local SpinService = require(script.Parent.Services.SpinService)
+SpinService.Init(DataService) -- daily spin (change31); StabilityService se pehle
+
+local DecorService = require(script.Parent.Services.DecorService)
+DecorService.Init(DataService, PlotService) -- house decor (change32); StabilityService se pehle
+
+local TitleService = require(script.Parent.Services.TitleService)
+TitleService.Init(DataService) -- titles (change33)
+
+local LeaderboardRewards = require(script.Parent.Services.LeaderboardRewards)
+LeaderboardRewards.Init(DataService) -- top-3 daily gems (change33)
+
+local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
+AnalyticsHooks.Init(DataService) -- analytics (change34); baaki sab services ke BAAD
+
 local StabilityService = require(script.Parent.Services.StabilityService)
 StabilityService.Init(DataService) -- settings save + remote monitor (change24); sab services ke BAAD
 

@@ -169,6 +169,60 @@ function ProgressUI.Init()
 		rebirthButton.BackgroundColor3 = if canRebirth then BTN_REBIRTH else BTN_LOCKED
 	end
 
+	-- change33: Rebirth preview dialog (kya jayega / kya rahega / kya milega). Confirm par hi server ko "Rebirth" jata hai.
+	local dialog = Instance.new("Frame")
+	dialog.Name = "RebirthPreview"
+	dialog.Visible = false
+	dialog.ZIndex = 5
+	dialog.Position = UDim2.fromOffset(10, 48)
+	dialog.Size = UDim2.new(1, -20, 1, -58)
+	dialog.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
+	dialog.Parent = panel
+	corner(dialog, 10)
+
+	local dialogTitle = makeLabel(dialog, "", 20, GOLD, true)
+	dialogTitle.Position = UDim2.fromOffset(12, 10)
+	dialogTitle.Size = UDim2.new(1, -24, 0, 28)
+
+	local dialogBody = makeLabel(dialog, "", 14, WHITE)
+	dialogBody.RichText = true
+	dialogBody.Position = UDim2.fromOffset(12, 44)
+	dialogBody.Size = UDim2.new(1, -24, 1, -110)
+
+	local dialogCancel = makeButton(dialog, "Cancel", Color3.fromRGB(150, 155, 168))
+	dialogCancel.AnchorPoint = Vector2.new(0, 1)
+	dialogCancel.Position = UDim2.new(0, 12, 1, -12)
+	dialogCancel.Size = UDim2.new(0.4, -16, 0, 42)
+
+	local dialogConfirm = makeButton(dialog, "Yes, move!", BTN_REBIRTH)
+	dialogConfirm.AnchorPoint = Vector2.new(1, 1)
+	dialogConfirm.Position = UDim2.new(1, -12, 1, -12)
+	dialogConfirm.Size = UDim2.new(0.6, -16, 0, 42)
+
+	local function showRebirthPreview()
+		local rebirths = player:GetAttribute("Rebirths") or 0
+		local cost = Progression.RebirthCost(rebirths)
+		local gainPercent = math.floor(Progression.Rebirth.BonusPerRebirth * 100)
+		local nowPercent = math.floor(Progression.RebirthBonus(rebirths) * 100)
+		local afterPercent = math.floor(Progression.RebirthBonus(rebirths + 1) * 100)
+		dialogTitle.Text = `Move to {Progression.NeighborhoodName(rebirths + 1)}?`
+		dialogBody.Text = `<font color="#ff8a8a"><b>You lose</b></font>\n- ALL your coins (the move costs {formatNumber(cost)})\n- All furniture and the Income Jar\n- Your house level (back to Lv 1)\n\n<font color="#8aff9a"><b>You keep</b></font>\n- Gems, passes and boosts\n- Pets, upgrades, facilities and decor\n- Titles, quests and daily streak\n\n<font color="#ffd250"><b>You get</b></font>\n- Permanent coin bonus: +{nowPercent}% -> +{afterPercent}% (+{gainPercent}%)\n- +{Progression.Rebirth.GemsPerRebirth} gems\n- Next move will cost {formatNumber(Progression.RebirthCost(rebirths + 1))} coins`
+		dialog.Visible = true
+	end
+
+	dialogCancel.Activated:Connect(function()
+		dialog.Visible = false
+	end)
+	dialogConfirm.Activated:Connect(function()
+		dialog.Visible = false
+		progressAction:FireServer("Rebirth")
+	end)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible then
+			dialog.Visible = false
+		end
+	end)
+
 	upgradeButton.Activated:Connect(function()
 		progressAction:FireServer("Upgrade")
 	end)
@@ -181,14 +235,7 @@ function ProgressUI.Init()
 			progressAction:FireServer("Rebirth") -- the server explains what is missing
 			return
 		end
-		if os.clock() < confirmUntil then
-			confirmUntil = 0
-			progressAction:FireServer("Rebirth")
-		else
-			confirmUntil = os.clock() + 4
-			task.delay(4.1, refresh)
-		end
-		refresh()
+		showRebirthPreview() -- change33
 	end)
 
 	player:GetAttributeChangedSignal("HouseLevel"):Connect(refresh)

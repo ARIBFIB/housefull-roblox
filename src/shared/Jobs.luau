@@ -37,6 +37,82 @@ Jobs.Defs = {
 	},
 }
 
+-- change32: naye jobs + job levels
+Jobs.Defs.Gardening = {
+	Name = "Gardening",
+	Mode = "Near",
+	Count = 10,
+	Spread = 40,
+	Time = 70,
+	Radius = 4.5,
+	RewardPerTarget = 8,
+	CompleteReward = 30,
+	Objective = "Water the flowers: {collected}/{total}",
+	Color = Color3.fromRGB(90, 200, 170),
+	ShowDistance = false,
+}
+
+Jobs.Defs.BikeDelivery = {
+	Name = "Bike Delivery",
+	Mode = "Far",
+	Count = 2,
+	MinDistance = 90,
+	Time = 60,
+	Radius = 6,
+	RewardPerTarget = 20,
+	CompleteReward = 90,
+	Objective = "Deliver the parcels: {collected}/{total}",
+	Color = Color3.fromRGB(255, 150, 60),
+	ShowDistance = true,
+}
+
+-- Job level: jitne jobs poore kiye (data.JobsDone) utna level. Har level par pay +10% (server lagata hai).
+-- change34: Workshop + Park jobs (wohi Near mechanic: station ke aas-paas targets)
+Jobs.Defs.Workshop = {
+	Name = "Workshop Repairs",
+	Mode = "Near",
+	Count = 6,
+	Spread = 28,
+	Time = 45,
+	Radius = 4.5,
+	RewardPerTarget = 12,
+	CompleteReward = 40,
+	Objective = "Fix the machines: {collected}/{total}",
+	Color = Color3.fromRGB(240, 120, 90),
+	ShowDistance = false,
+}
+
+Jobs.Defs.ParkCleanup = {
+	Name = "Park Cleanup",
+	Mode = "Near",
+	Count = 12,
+	Spread = 45,
+	Time = 60,
+	Radius = 4.5,
+	RewardPerTarget = 6,
+	CompleteReward = 45,
+	Objective = "Pick up litter: {collected}/{total}",
+	Color = Color3.fromRGB(130, 200, 90),
+	ShowDistance = false,
+}
+
+Jobs.LevelThresholds = { 0, 5, 15, 30, 60, 100 }
+Jobs.PayBonusPerLevel = 0.1
+
+function Jobs.LevelFor(done: number): number
+	local level = 1
+	for i, need in Jobs.LevelThresholds do
+		if done >= need then
+			level = i
+		end
+	end
+	return level
+end
+
+function Jobs.PayMult(level: number): number
+	return 1 + (level - 1) * Jobs.PayBonusPerLevel
+end
+
 Jobs.Stations = {
 	{
 		JobId = "Courier",
@@ -55,5 +131,41 @@ Jobs.Stations = {
 		Action = "Start cleanup",
 	},
 }
+
+-- change32: naye stations
+table.insert(Jobs.Stations, {
+	JobId = "Gardening",
+	Position = Vector3.new(-80, 0, -30),
+	Color = Color3.fromRGB(90, 200, 170),
+	Title = "Garden Crew",
+	Blurb = "10 flowers, 8 coins each",
+	Action = "Start gardening",
+})
+table.insert(Jobs.Stations, {
+	JobId = "BikeDelivery",
+	Position = Vector3.new(80, 0, -30),
+	Color = Color3.fromRGB(255, 150, 60),
+	Title = "Bike Couriers",
+	Blurb = "2 far parcels, big pay",
+	Action = "Start bike delivery",
+})
+
+-- change34: Workshop + Park stations
+table.insert(Jobs.Stations, {
+	JobId = "Workshop",
+	Position = Vector3.new(45, 0, 60),
+	Color = Color3.fromRGB(240, 120, 90),
+	Title = "Workshop",
+	Blurb = "Fix 6 machines fast",
+	Action = "Start repairs",
+})
+table.insert(Jobs.Stations, {
+	JobId = "ParkCleanup",
+	Position = Vector3.new(-45, 0, 60),
+	Color = Color3.fromRGB(130, 200, 90),
+	Title = "Park Rangers",
+	Blurb = "12 pieces of litter",
+	Action = "Start cleanup",
+})
 
 return Jobs

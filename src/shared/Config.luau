@@ -2,7 +2,7 @@
 -- Shared settings used by both server and client.
 local Config = {
 	GameName = "Housefull",
-	Version = "0.28.0",
+	Version = "0.36.0",
 
 	-- Data
 	DataStoreName = "HousefullPlayerData_v1",
@@ -22,7 +22,7 @@ local Config = {
 	CoinArea = { MinX = -110, MaxX = 110, MinZ = -55, MaxZ = 90 },
 
 	-- Plots
-	PlotCount = 8,
+	PlotCount = 12,
 	PlotColumns = 4,
 	PlotSize = 50, -- studs, square
 	PlotSpacing = 16, -- gap between plots

@@ -9,6 +9,7 @@ local Furniture = require(ReplicatedStorage.Shared.Furniture)
 local FurnitureMath = require(ReplicatedStorage.Shared.FurnitureMath)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Events = require(ReplicatedStorage.Shared.Events)
 local QuestEvents = require(script.Parent.QuestEvents)
 
 local FurnitureService = {}
@@ -146,14 +147,57 @@ local function onBuy(player: Player, id)
 		return
 	end
 	local def = Furniture.Items[id]
-	if DataService.TrySpend(player, def.Price) then
+	-- change32: event items sirf event ke dauran bikte hain (khareede hue hamesha rakhe ja sakte hain)
+	if def.Event and not Events.IsActive(def.Event) then
+		local ev = Events.List[def.Event]
+		notify(player, `You cannot buy {def.Name} right now: it is only sold during {ev and ev.Name or "its event"}.`)
+		return
+	end
+	-- change29: premium items gems se kharide jate hain
+	local paid
+	if def.GemPrice then
+		paid = DataService.TrySpendGems(player, def.GemPrice)
+	else
+		paid = DataService.TrySpend(player, def.Price)
+	end
+	if paid then
 		data.Inventory[id] = (data.Inventory[id] or 0) + 1
 		pushState(player)
 		notify(player, `Bought {def.Name}!`)
 		QuestEvents.Fire(player, "Buy", 1)
+	elseif def.GemPrice then
+		notify(player, `Not enough gems for {def.Name} ({def.GemPrice})`)
 	else
 		notify(player, `Not enough coins for {def.Name} ({def.Price})`)
 	end
+end
+
+-- change29: faltu (rakhe hue, na lagaye hue) furniture bech kar coins wapas
+local function onSell(player: Player, id)
+	if typeof(id) ~= "string" or not Furniture.Items[id] then
+		return
+	end
+	if tooFast(player) then
+		return
+	end
+	local data = DataService.GetData(player)
+	if not data then
+		return
+	end
+	local def = Furniture.Items[id]
+	if def.NoSell or def.GemPrice then
+		notify(player, `You cannot sell {def.Name}: premium items stay with you.`)
+		return
+	end
+	if (data.Inventory[id] or 0) < 1 then
+		notify(player, `You cannot sell that: no spare {def.Name}. Pick one up first.`)
+		return
+	end
+	data.Inventory[id] -= 1
+	local refund = math.floor(def.Price * Furniture.SellFraction)
+	DataService.AddCoins(player, refund, true) -- raw: multiplier nahi lagta (koi exploit nahi)
+	pushState(player)
+	notify(player, `Sold {def.Name} for {refund} coins.`)
 end
 
 local function onPlace(player: Player, id, x, z, rot)
@@ -269,7 +313,7 @@ function FurnitureService.Init(dataService, plotService)
 	folder.Name = "Remotes"
 	folder.Parent = ReplicatedStorage
 	remotes.Folder = folder
-	for _, name in { "BuyFurniture", "PlaceFurniture", "RequestState", "StateUpdate", "Notify", "StartPlacement" } do
+	for _, name in { "BuyFurniture", "PlaceFurniture", "RequestState", "StateUpdate", "Notify", "StartPlacement", "SellFurniture" } do
 		local remote = Instance.new("RemoteEvent")
 		remote.Name = name
 		remote.Parent = folder
@@ -277,6 +321,7 @@ function FurnitureService.Init(dataService, plotService)
 	end
 
 	remotes.BuyFurniture.OnServerEvent:Connect(onBuy)
+	remotes.SellFurniture.OnServerEvent:Connect(onSell)
 	remotes.PlaceFurniture.OnServerEvent:Connect(onPlace)
 	remotes.RequestState.OnServerEvent:Connect(pushState)
 

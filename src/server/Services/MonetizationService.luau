@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Events = require(ReplicatedStorage.Shared.Events)
 
 local MonetizationService = {}
 
@@ -44,6 +45,7 @@ function MonetizationService.GetMultiplier(player: Player): number
 	if data then
 		total += Progression.RebirthBonus(data.Rebirths)
 	end
+	total += Events.Bonus() -- change32: Weekend Boost
 	if player.MembershipType == Enum.MembershipType.Premium then
 		total += Monetization.PremiumBonus
 	end

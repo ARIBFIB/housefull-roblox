@@ -180,6 +180,19 @@ local function onLike(player: Player, userId)
 	table.insert(me.Given, key)
 	them.Likes += 1
 
+	-- change32: ghar ke malik ko bhi chhota inaam (roz max 10 likes tak, taake alt-accounts se farm na ho)
+	local OWNER_REWARD = 8
+	local OWNER_REWARD_LIMIT = 10
+	if them.RewardDay ~= today() then
+		them.RewardDay = today()
+		them.RewardCount = 0
+	end
+	if (tonumber(them.RewardCount) or 0) < OWNER_REWARD_LIMIT then
+		them.RewardCount = (tonumber(them.RewardCount) or 0) + 1
+		DataService.AddCoins(target, OWNER_REWARD, true)
+		notify(target, `+{OWNER_REWARD} coins because someone liked your house!`)
+	end
+
 	if #me.Given <= LIKE_REWARD_LIMIT then
 		DataService.AddCoins(player, LIKE_REWARD, true)
 		notify(player, `You liked {target.Name}'s house! +{LIKE_REWARD} coins`)

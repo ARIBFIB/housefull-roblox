@@ -28,6 +28,29 @@ local function notify(player: Player, text: string)
 	remotes.Notify:FireClient(player, text)
 end
 
+-- change32: job level (data.JobsDone se) aur uska pay bonus
+local function jobLevel(player: Player): number
+	local data = DataService.GetData(player)
+	return Jobs.LevelFor(data and tonumber(data.JobsDone) or 0)
+end
+
+local function jobScale(player: Player, amount: number): number
+	return math.floor(amount * Jobs.PayMult(jobLevel(player)) + 0.5)
+end
+
+local function bumpJobs(player: Player)
+	local data = DataService.GetData(player)
+	if not data then
+		return
+	end
+	local before = jobLevel(player)
+	data.JobsDone = math.min((tonumber(data.JobsDone) or 0) + 1, 1000000)
+	local after = jobLevel(player)
+	if after > before then
+		notify(player, `Job level up! Level {after}: +{math.floor((Jobs.PayMult(after) - 1) * 100 + 0.5)}% job pay.`)
+	end
+end
+
 local function clampToArea(x: number, z: number)
 	local a = Config.CoinArea
 	return math.clamp(x, a.MinX, a.MaxX), math.clamp(z, a.MinZ, a.MaxZ)
@@ -123,7 +146,7 @@ local function completeJob(player: Player, job)
 	local def = job.Def
 	local streakCount = streak[player] or 0
 	local streakBonus = math.min(streakCount, Jobs.MaxStreak) * Jobs.StreakBonus
-	local final = (def.CompleteReward or 0) + streakBonus
+	local final = jobScale(player, def.CompleteReward or 0) + streakBonus
 	payout(player, final)
 	streak[player] = streakCount + 1
 	QuestEvents.Fire(player, "Job", 1)
@@ -134,6 +157,7 @@ local function completeJob(player: Player, job)
 		text = text .. ` (streak bonus +{streakBonus})`
 	end
 	endJob(player, text)
+	bumpJobs(player)
 end
 
 local function startJob(player: Player, jobId: string)
@@ -163,7 +187,7 @@ local function startJob(player: Player, jobId: string)
 		EndsAt = workspace:GetServerTimeNow() + def.Time,
 	}
 	sendUpdate(player)
-	notify(player, `{def.Name} started! You have {def.Time} seconds.`)
+	notify(player, `{def.Name} started! You have {def.Time} seconds. (Job level {jobLevel(player)})`)
 end
 
 local function tick()
@@ -190,7 +214,7 @@ local function tick()
 						table.remove(job.Targets, i)
 						job.Collected += 1
 						changed = true
-						local reward = job.Def.RewardPerTarget
+						local reward = job.Def.RewardPerTarget and jobScale(player, job.Def.RewardPerTarget)
 						if reward then
 							job.Earned += reward
 							payout(player, reward)

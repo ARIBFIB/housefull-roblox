@@ -45,6 +45,7 @@ function ShopUI.Init()
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local buyRemote = remotes:WaitForChild("BuyFurniture")
+	local sellRemote = remotes:WaitForChild("SellFurniture")
 	local placeRemote = remotes:WaitForChild("PlaceFurniture")
 	local stateRemote = remotes:WaitForChild("StateUpdate")
 	local requestState = remotes:WaitForChild("RequestState")
@@ -68,7 +69,7 @@ function ShopUI.Init()
 	panel.Visible = false
 	panel.AnchorPoint = Vector2.new(0, 1)
 	panel.Position = UDim2.new(0, 16, 1, -68)
-	panel.Size = UDim2.fromOffset(380, 430)
+	panel.Size = UDim2.fromOffset(480, 430)
 	panel.BackgroundColor3 = Color3.fromRGB(28, 30, 38)
 	panel.Parent = gui
 	corner(panel, 12)
@@ -95,7 +96,7 @@ function ShopUI.Init()
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = list
 
-	local hint = makeLabel(panel, "Press Place, aim at your plot, click to confirm. R rotates. Near furniture: E pick up, F move.", 12, Color3.fromRGB(170, 175, 190))
+	local hint = makeLabel(panel, "Place: aim at your plot, click to confirm. R rotates. E pick up, F move. Sell gives 50% back. Purple = limited event item.", 12, Color3.fromRGB(170, 175, 190))
 	hint.AnchorPoint = Vector2.new(0, 1)
 	hint.Position = UDim2.new(0, 12, 1, -6)
 	hint.Size = UDim2.new(1, -24, 0, 28)
@@ -108,17 +109,19 @@ function ShopUI.Init()
 
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, -8, 0, 56)
-		row.BackgroundColor3 = Color3.fromRGB(42, 45, 56)
+		row.BackgroundColor3 = if def.Event then Color3.fromRGB(62, 42, 86) elseif def.GemPrice then Color3.fromRGB(36, 52, 74) else Color3.fromRGB(42, 45, 56)
 		row.Parent = list
 		corner(row, 8)
 
-		local name = makeLabel(row, `{def.Name}  -  {def.Price} coins`, 15, Color3.new(1, 1, 1), true)
+		local priceText = if def.GemPrice then `{def.GemPrice} gems` else `{def.Price} coins`
+		local name = makeLabel(row, `{def.Name}  -  {priceText}`, 15, if def.GemPrice then Color3.fromRGB(120, 220, 255) else Color3.new(1, 1, 1), true)
 		name.Position = UDim2.fromOffset(10, 6)
-		name.Size = UDim2.new(0.55, 0, 0, 22)
+		name.Size = UDim2.new(0.46, 0, 0, 22)
+		name.TextTruncate = Enum.TextTruncate.AtEnd
 
 		local owned = makeLabel(row, "Owned: 0", 13, Color3.fromRGB(170, 175, 190))
 		owned.Position = UDim2.fromOffset(10, 30)
-		owned.Size = UDim2.new(0.55, 0, 0, 18)
+		owned.Size = UDim2.new(0.46, 0, 0, 18)
 		ownedLabels[id] = owned
 
 		local buy = makeButton(row, "Buy", Color3.fromRGB(110, 210, 120))
@@ -128,6 +131,16 @@ function ShopUI.Init()
 		buy.Activated:Connect(function()
 			buyRemote:FireServer(id)
 		end)
+
+		if not def.NoSell and not def.GemPrice then
+			local sell = makeButton(row, "Sell", Color3.fromRGB(255, 150, 120))
+			sell.AnchorPoint = Vector2.new(0, 0.5)
+			sell.Position = UDim2.new(1, -222, 0.5, 0)
+			sell.Size = UDim2.fromOffset(62, 32)
+			sell.Activated:Connect(function()
+				sellRemote:FireServer(id)
+			end)
+		end
 
 		local place = makeButton(row, "Place", Color3.fromRGB(120, 180, 255))
 		place.AnchorPoint = Vector2.new(0, 0.5)

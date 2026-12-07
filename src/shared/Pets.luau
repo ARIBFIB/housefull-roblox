@@ -67,4 +67,30 @@ function Pets.Percent(egg, entry): number
 	return math.floor(entry.Weight / Pets.TotalWeight(egg) * 1000 + 0.5) / 10
 end
 
+-- change35: Pet Fusion. Same-rarity pets -> 1 random pet of the next rarity. Server kaam karta hai; UI me sab publish hai.
+-- Common 3 -> Uncommon, Uncommon 4 -> Rare, Rare 6 -> Legendary. Fee coins me (coin sink).
+Pets.Fusion = {
+	Order = { "Common", "Uncommon", "Rare" },
+	Rules = {
+		Common = { Count = 3, Fee = 200, Next = "Uncommon" },
+		Uncommon = { Count = 4, Fee = 1000, Next = "Rare" },
+		Rare = { Count = 6, Fee = 10000, Next = "Legendary" },
+	},
+}
+
+-- Is rarity ke fusion se jo pets mil sakte hain (barabar chance), sorted ids
+function Pets.FusionTargets(rarity: string)
+	local rule = Pets.Fusion.Rules[rarity]
+	local list = {}
+	if rule then
+		for id, def in Pets.Defs do
+			if def.Rarity == rule.Next then
+				table.insert(list, id)
+			end
+		end
+		table.sort(list)
+	end
+	return list
+end
+
 return Pets

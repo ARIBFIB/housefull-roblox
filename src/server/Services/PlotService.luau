@@ -142,6 +142,8 @@ end
 
 local function onPlayerAdded(player: Player)
 	if not assignPlot(player) then
+		-- change30: plot nahi bacha - bina plot ke game khelna mumkin nahi, isliye saaf message
+		player:Kick("This server is full. Please join another server.")
 		return
 	end
 	player.CharacterAdded:Connect(function()

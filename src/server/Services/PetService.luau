@@ -137,11 +137,84 @@ local function onEquip(player: Player, index)
 	push(player)
 end
 
+-- change35: Pet Fusion. Rarity ke sab pets me se Count pets (equipped sab se aakhir me) hata kar agli rarity ka ek pet milta hai.
+local function onFuse(player: Player, rarity)
+	if typeof(rarity) ~= "string" or tooFast(player) then
+		return
+	end
+	local rule = Pets.Fusion.Rules[rarity]
+	local rec = record(player)
+	if not rule or not rec then
+		return
+	end
+
+	local indices = {}
+	for i, id in rec.Owned do
+		local def = Pets.Defs[id]
+		if def and def.Rarity == rarity then
+			table.insert(indices, i)
+		end
+	end
+	if #indices < rule.Count then
+		notify(player, `You need {rule.Count} {rarity} pets to fuse (you have {#indices}).`)
+		return
+	end
+	local targets = Pets.FusionTargets(rarity)
+	if #targets == 0 then
+		return
+	end
+
+	-- Equipped pet sab se aakhir me use hota hai
+	table.sort(indices, function(a, b)
+		local ea, eb = a == rec.Equipped, b == rec.Equipped
+		if ea ~= eb then
+			return not ea
+		end
+		return a < b
+	end)
+
+	if not DataService.TrySpend(player, rule.Fee) then
+		notify(player, `Not enough coins to fuse ({rule.Fee}).`)
+		return
+	end
+
+	local chosen = {}
+	for n = 1, rule.Count do
+		chosen[indices[n]] = true
+	end
+	local wasEquipped = chosen[rec.Equipped] == true
+
+	local newOwned = {}
+	local newEquipped = 0
+	for i, id in rec.Owned do
+		if not chosen[i] then
+			table.insert(newOwned, id)
+			if i == rec.Equipped then
+				newEquipped = #newOwned
+			end
+		end
+	end
+
+	local resultId = targets[rng:NextInteger(1, #targets)]
+	table.insert(newOwned, resultId)
+	if wasEquipped then
+		newEquipped = #newOwned -- equipped pet use hua to naya pet equip ho jata hai
+	end
+	rec.Owned = newOwned
+	rec.Equipped = newEquipped
+
+	applyAttribute(player)
+	remotes.PetHatched:FireClient(player, resultId)
+	push(player)
+	notify(player, `Fusion complete: {rule.Count} {rarity} pets became a {Pets.Defs[resultId].Name}!`)
+	task.spawn(DataService.Save, player)
+end
+
 function PetService.Init(dataService)
 	DataService = dataService
 	remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-	for _, name in { "PetState", "PetHatch", "PetEquip", "PetHatched", "PetRequest" } do
+	for _, name in { "PetState", "PetHatch", "PetEquip", "PetHatched", "PetRequest", "PetFuse" } do
 		if not remotes:FindFirstChild(name) then
 			local remote = Instance.new("RemoteEvent")
 			remote.Name = name
@@ -158,6 +231,7 @@ function PetService.Init(dataService)
 
 	remotes.PetHatch.OnServerEvent:Connect(onHatch)
 	remotes.PetEquip.OnServerEvent:Connect(onEquip)
+	remotes.PetFuse.OnServerEvent:Connect(onFuse)
 	remotes.PetRequest.OnServerEvent:Connect(function(player)
 		if not tooFast(player) then
 			push(player)

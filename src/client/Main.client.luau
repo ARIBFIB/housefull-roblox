@@ -51,6 +51,25 @@ BankUI.Init()
 local FacilityUI = require(script.Parent.FacilityUI)
 FacilityUI.Init()
 
+-- Daily Spin (change31): MenuBar se pehle
+local SpinUI = require(script.Parent.SpinUI)
+SpinUI.Init()
+
+-- Decor + Event banner (change32): MenuBar se pehle
+local DecorUI = require(script.Parent.DecorUI)
+DecorUI.Init()
+
+local EventBanner = require(script.Parent.EventBanner)
+EventBanner.Init()
+
+-- Titles (change33): MenuBar se pehle
+local TitlesUI = require(script.Parent.TitlesUI)
+TitlesUI.Init()
+
+-- Pet Fusion (change35): MenuBar se pehle
+local PetFusionUI = require(script.Parent.PetFusionUI)
+PetFusionUI.Init()
+
 -- World (change28): UnlockUI se PEHLE (Map button ko unlock hide kare)
 local WorldUI = require(script.Parent.WorldUI)
 WorldUI.Init()

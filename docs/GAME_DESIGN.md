@@ -68,3 +68,17 @@ text on young players, purchases only through MarketplaceService, receipts handl
 - Server validates every purchase, placement and reward. The client never decides amounts.
 - Every new data field has a default and is reconciled, so old saves keep working.
 - Every module is idempotent: running its script twice changes nothing the second time.
+
+## 9. Roadmap v2 (change29 onwards)
+| Module | Script | Content |
+| --- | --- | --- |
+| 21 | change29.ps1 | 7 new furniture items, premium Gem furniture (Crystal Lamp, Royal Armchair, Golden Piano), Sell button, README fix |
+| 22 | change30.ps1 | Plot capacity 12, server-full handling |
+| 23 | change31.ps1 | Daily Spin wheel (1 free/day + gem spins, odds shown) |
+| 23b | - | Real sounds/music: needs your own asset IDs (Sfx.luau, SettingsUI MUSIC_ID) |
+| 24-26 | change32.ps1 | Limited events (Weekend Boost, Winter Festival), House Decor, Gardening + Bike jobs with job levels (one combined script) |
+| 27 | change33.ps1 | Rebirth preview screen, Titles (8 badges over the head), daily gems for top-3 Most Rebirths |
+| 28 | change34.ps1 | Analytics (economy, onboarding funnel, activity events), Workshop + Park jobs |
+| 29 | change35.ps1 | Pet Fusion (3 Common / 4 Uncommon / 6 Rare -> next rarity, coin fee) |
+| 30 | change36.ps1 | Menu declutter: Spin, Decor, Titles, Fusion join the progressive Unlock list |
+| 31 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
