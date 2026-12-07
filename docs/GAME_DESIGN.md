@@ -82,4 +82,6 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 29 | change35.ps1 | Pet Fusion (3 Common / 4 Uncommon / 6 Rare -> next rarity, coin fee) |
 | 30 | change36.ps1 | Menu declutter: Spin, Decor, Titles, Fusion join the progressive Unlock list |
 | 31 | change37.ps1 | Player Level + XP, level rewards, +0.5% coin bonus per level (see docs/PROGRESSION_PLAN.md for change38-44) |
-| 32 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 32 | change2.ps1 | Inventory + Equipment (Module 38): Gear button, 3 slots, rarity, equip / lock / sell, coin Gear shop, level-reward gear. Tool = coins, Accessory = house income, Charm = Jar size |
+| 33 | change3.ps1 | Enhancement + Evolution (Module 39): item levels 1-10 with coins + Enhancement Stones, evolve into the next rarity (Common -> Rare, Rare -> Legendary, Epic -> Mythic), stone shop, upgrade / evolve effects |
+| 34 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |

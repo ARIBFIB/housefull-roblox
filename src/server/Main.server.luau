@@ -79,6 +79,9 @@ LeaderboardRewards.Init(DataService) -- top-3 daily gems (change33)
 local LevelService = require(script.Parent.Services.LevelService)
 LevelService.Init(DataService) -- player level + XP (change37); AnalyticsHooks se pehle
 
+local EquipmentService = require(script.Parent.Services.EquipmentService)
+EquipmentService.Init(DataService) -- inventory + equipment (change2); LevelService ke BAAD, AnalyticsHooks se pehle
+
 local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
 AnalyticsHooks.Init(DataService) -- analytics (change34); baaki sab services ke BAAD
 

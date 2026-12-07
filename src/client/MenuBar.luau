@@ -12,6 +12,7 @@ local ITEMS = {
 	{ gui = "HousefullStore", panel = "StorePanel" },
 	{ gui = "HousefullProgress", panel = "ProgressPanel" },
 	{ gui = "HousefullUpgrades" },
+	{ gui = "HousefullEquipment", panel = "EquipPanel" },
 	{ gui = "HousefullDaily" },
 	{ gui = "HousefullSpin", panel = "SpinPanel" },
 	{ gui = "HousefullDecor", panel = "DecorPanel" },

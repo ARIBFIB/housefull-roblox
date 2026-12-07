@@ -15,6 +15,7 @@ Unlocks.List = {
 	{ Id = "Spin", Name = "Daily Spin", Desc = "One free spin every day.", Gui = "HousefullSpin", Minutes = 3, House = 1 },
 	{ Id = "Achievements", Name = "Trophies", Desc = "Earn trophies for big moments.", Gui = "HousefullAchievements", Minutes = 4, House = 1 },
 	{ Id = "Upgrades", Name = "Upgrades", Desc = "Run faster, pull coins, earn more.", Gui = "HousefullUpgrades", Minutes = 6, House = 1 },
+	{ Id = "Equipment", Name = "Gear", Desc = "Wear a tool, accessory and charm to earn more.", Gui = "HousefullEquipment", Minutes = 6, House = 1 },
 	{ Id = "Decor", Name = "House Decor", Desc = "Paint your walls and floors.", Gui = "HousefullDecor", Minutes = 7, House = 1 },
 	{ Id = "Social", Name = "Visit and Like", Desc = "Visit friends' houses and like them.", Gui = "HousefullSocial", Minutes = 8, House = 1 },
 	{ Id = "Titles", Name = "Titles", Desc = "Earn badges and show them over your head.", Gui = "HousefullTitles", Minutes = 9, House = 1 },

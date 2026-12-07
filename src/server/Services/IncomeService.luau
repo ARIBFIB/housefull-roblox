@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Income = require(ReplicatedStorage.Shared.Income)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Equipment = require(ReplicatedStorage.Shared.Equipment)
 
 local IncomeService = {}
 
@@ -28,12 +29,12 @@ local function computeRate(data): number
 	for _, entry in data.Placed do
 		rate += Income.PerSecond[entry.Id] or 0
 	end
-	return rate * Progression.LevelDef(data.HouseLevel).IncomeMult
+	return rate * Progression.LevelDef(data.HouseLevel).IncomeMult * (1 + Equipment.Bonus(data, "IncomeMult"))
 end
 
 -- How many coins the jar can hold.
 local function jarCap(data, rate: number): number
-	return rate * (Progression.LevelDef(data.HouseLevel).JarHours + 0.5 * ((type(data.Upgrades) == "table" and tonumber(data.Upgrades.Jar)) or 0)) * 3600
+	return rate * (Progression.LevelDef(data.HouseLevel).JarHours + 0.5 * ((type(data.Upgrades) == "table" and tonumber(data.Upgrades.Jar)) or 0)) * 3600 * (1 + Equipment.Bonus(data, "JarSize"))
 end
 
 -- Moves the jar contents into the wallet. Returns coins gained (after the multiplier).

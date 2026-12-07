@@ -78,6 +78,10 @@ WorldUI.Init()
 local LevelUI = require(script.Parent.LevelUI)
 LevelUI.Init()
 
+-- Gear / Equipment (change2): UnlockUI aur MenuBar se pehle
+local EquipmentUI = require(script.Parent.EquipmentUI)
+EquipmentUI.Init()
+
 -- Unlocks (change27): sab menu UIs ke BAAD, MenuBar se pehle
 local UnlockUI = require(script.Parent.UnlockUI)
 UnlockUI.Init()
