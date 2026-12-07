@@ -28,6 +28,11 @@ local SOUNDS = {
 	Tab = { id = CLICK, volume = 0.3, pitch = 1.15 },
 	Open = { id = CLICK, volume = 0.25, pitch = 1.4 },
 	Close = { id = CLICK, volume = 0.25, pitch = 0.9 },
+	-- change5: animation sounds
+	LevelUp = { id = CLICK, volume = 0.55, pitch = 1.2 },
+	Pop = { id = CLICK, volume = 0.3, pitch = 1.5 },
+	Whoosh = { id = CLICK, volume = 0.2, pitch = 0.5 },
+	Thud = { id = CLICK, volume = 0.3, pitch = 0.45 },
 }
 
 -- pitchBoost: 0 = normal, 0.1 = 10% tez/unchi

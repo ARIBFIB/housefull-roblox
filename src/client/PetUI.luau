@@ -157,8 +157,28 @@ local function startFollowing()
 			local character = p.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root then
-				local bob = math.sin(t * 3 + entry.Seed) * 0.35
-				local target = root.CFrame * CFrame.new(3, 0.2 + bob, 3)
+				-- PetMotion (change5): chalte waqt tez bob, owner kooday to hop, celebrate par chakkar
+				local vel = root.AssemblyLinearVelocity
+				local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+				entry.Move = (entry.Move or 0) + (math.clamp(speed / 12, 0, 1) - (entry.Move or 0)) * math.clamp(dt * 8, 0, 1)
+				local bobWave = math.sin(t * (3 + entry.Move * 7) + entry.Seed)
+				local bob = bobWave * (0.12 + entry.Move * 0.3)
+				local tilt = bobWave * 0.08 * entry.Move
+				local hop = 0
+				if vel.Y > 6 and (entry.HopT == nil or entry.HopT >= 1) then
+					entry.HopT = 0
+				end
+				if entry.HopT and entry.HopT < 1 then
+					entry.HopT = math.min(1, entry.HopT + dt * 2.2)
+					hop += math.sin(entry.HopT * math.pi) * 1.5
+				end
+				local spin = 0
+				local cheerAge = os.clock() - (p:GetAttribute("PetCheer") or -10)
+				if cheerAge >= 0 and cheerAge < 1.4 then
+					hop += math.abs(math.sin(cheerAge * 9)) * 1.0
+					spin = (cheerAge / 1.4) * math.pi * 4
+				end
+				local target = root.CFrame * CFrame.new(3, 0.2 + bob + hop, 3) * CFrame.Angles(tilt, spin, 0)
 				if not entry.Placed then
 					entry.Placed = true
 					entry.Model:PivotTo(target)

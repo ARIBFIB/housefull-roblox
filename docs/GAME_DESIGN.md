@@ -99,4 +99,5 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 46 | change2.ps1 | World Module R4: Market Day + Meteor Night events (node bonuses, banner) |
 | 47 | change3.ps1 | World Module R5: 4 bus stops that open the World Map |
 | 48 | change4.ps1 | World Module R6: NPC daily gift (Tier x 25 coins) |
-| 49 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 49 | change5.ps1 | Animation system: character poses, camera FX, panel pop-in, reward FX, world life, furniture pop, pets, day/night, rain |
+| 50 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |

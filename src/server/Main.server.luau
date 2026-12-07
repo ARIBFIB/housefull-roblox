@@ -15,6 +15,8 @@ local IncomeService = require(script.Parent.Services.IncomeService)
 local MonetizationService = require(script.Parent.Services.MonetizationService)
 
 LightingService.Init()
+local AmbientService = require(script.Parent.Services.AmbientService)
+AmbientService.Init() -- din raat + baarish (change5); LightingService ke BAAD
 DataService.Init()
 PlotService.Init()
 FurnitureService.Init(DataService, PlotService) -- creates ReplicatedStorage.Remotes
