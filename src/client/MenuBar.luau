@@ -17,6 +17,7 @@ local ITEMS = {
 	{ gui = "HousefullDecor", panel = "DecorPanel" },
 	{ gui = "HousefullTitles", panel = "TitlesPanel" },
 	{ gui = "HousefullFusion", panel = "FusionPanel" },
+	{ gui = "HousefullLevel", panel = "LevelPanel" },
 	{ gui = "HousefullQuests" },
 	{ gui = "HousefullAchievements" },
 	{ gui = "HousefullPets" },

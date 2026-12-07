@@ -74,6 +74,10 @@ PetFusionUI.Init()
 local WorldUI = require(script.Parent.WorldUI)
 WorldUI.Init()
 
+-- Player Level + XP (change37): MenuBar se pehle (panel "ek waqt me ek panel" rule me aata hai)
+local LevelUI = require(script.Parent.LevelUI)
+LevelUI.Init()
+
 -- Unlocks (change27): sab menu UIs ke BAAD, MenuBar se pehle
 local UnlockUI = require(script.Parent.UnlockUI)
 UnlockUI.Init()

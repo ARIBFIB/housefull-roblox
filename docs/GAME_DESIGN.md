@@ -81,4 +81,5 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 28 | change34.ps1 | Analytics (economy, onboarding funnel, activity events), Workshop + Park jobs |
 | 29 | change35.ps1 | Pet Fusion (3 Common / 4 Uncommon / 6 Rare -> next rarity, coin fee) |
 | 30 | change36.ps1 | Menu declutter: Spin, Decor, Titles, Fusion join the progressive Unlock list |
-| 31 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 31 | change37.ps1 | Player Level + XP, level rewards, +0.5% coin bonus per level (see docs/PROGRESSION_PLAN.md for change38-44) |
+| 32 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
