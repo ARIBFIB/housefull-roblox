@@ -22,11 +22,6 @@ World.Zones = {
 		Ground = Color3.fromRGB(110, 170, 85), Material = Enum.Material.Grass },
 	{ Id = "Workshop", Name = "Workshop Row", Unlock = "ZoneWorkshop", X = 130, Z = 190, Desc = "Facility Hall and a giant gear.",
 		Ground = Color3.fromRGB(150, 150, 158), Material = Enum.Material.Concrete },
-	-- change11: dusri qatar (Row = 2), "Southern Frontier" region
-	{ Id = "Meadow", Name = "Pet Meadow", Unlock = "ZoneMeadow", X = -65, Z = 330, Row = 2, Desc = "Pet Shop, a fusion pen and a friendly trainer.",
-		Ground = Color3.fromRGB(150, 205, 120), Material = Enum.Material.Grass },
-	{ Id = "Forge", Name = "Forge Hill", Unlock = "ZoneForge", X = 65, Z = 330, Row = 2, Desc = "Gear Store, Skill Academy and a great anvil.",
-		Ground = Color3.fromRGB(125, 125, 135), Material = Enum.Material.Slate },
 }
 
 World.ZoneById = {}
@@ -53,14 +48,6 @@ World.Stars = {
 	{ Id = "W2", Zone = "Workshop", Pos = Vector3.new(176, 2, 236) },
 	{ Id = "W3", Zone = "Workshop", Pos = Vector3.new(176, 2, 144) },
 	{ Id = "W4", Zone = "Workshop", Pos = Vector3.new(130, 2, 230) },
-	{ Id = "D1", Zone = "Meadow", Pos = Vector3.new(-108, 2, 372) },
-	{ Id = "D2", Zone = "Meadow", Pos = Vector3.new(-24, 2, 372) },
-	{ Id = "D3", Zone = "Meadow", Pos = Vector3.new(-24, 2, 298) },
-	{ Id = "D4", Zone = "Meadow", Pos = Vector3.new(-30, 2, 335) },
-	{ Id = "F1", Zone = "Forge", Pos = Vector3.new(24, 2, 372) },
-	{ Id = "F2", Zone = "Forge", Pos = Vector3.new(106, 2, 292) },
-	{ Id = "F3", Zone = "Forge", Pos = Vector3.new(24, 2, 292) },
-	{ Id = "F4", Zone = "Forge", Pos = Vector3.new(108, 2, 355) },
 }
 
 World.StarById = {}
@@ -98,26 +85,6 @@ World.Npcs = {
 			"The Facility Hall is right behind me. Upgrade your buildings there.",
 			"Every building has special level names. Collect them all!",
 			"No debt can ever take your buildings. Relax and build!",
-		},
-	},
-	{
-		Id = "Pip", Name = "Pip the Pet Trainer", Zone = "Meadow", X = -50, Z = 338,
-		Shirt = Color3.fromRGB(255, 150, 190),
-		Lines = {
-			"Welcome to Pet Meadow! Every pet you have gives your coins a little boost.",
-			"Got spare pets? The Fusion Pen turns 3 Common pets into 1 Uncommon one.",
-			"Rarer fusions need more pets: 4 Uncommon, or 6 Rare. Each one costs a few coins.",
-			"Psst... a golden star is hiding near the hay bales!",
-		},
-	},
-	{
-		Id = "Brak", Name = "Forge Master Brak", Zone = "Forge", X = 80, Z = 318,
-		Shirt = Color3.fromRGB(150, 175, 255),
-		Lines = {
-			"Welcome to Forge Hill! Gear has three slots: Tool, Accessory and Charm.",
-			"A Tool earns you more coins, an Accessory boosts house income, a Charm grows your Jar.",
-			"Upgrade gear with coins and Enhancement Stones, then evolve it into a rarer tier.",
-			"Up the terrace, the Skill Academy gives you a skill point every level from level 2.",
 		},
 	},
 }

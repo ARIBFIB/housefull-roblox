@@ -94,4 +94,5 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 41 | change11.ps1 | Content Pack 1 (Module 49): +39 furniture (31 coins, 8 gems), +12 pets, +3 eggs (Meadow, Mystic, Cosmic), +17 trophies, pet limit 60 |
 | 42 | change12.ps1 | Jobs Pack (Module 50): 8 new jobs (Fishing, Cooking, Window Washing, Postal, Pet Walking, Taxi, Photo, Treasure), 20 job levels |
 | 43 | change13.ps1 | World Region 2 (Module 51): Beach Cove, Snow Peak, Neon District (second zone row, Z = 330), 7 working buildings, 3 NPCs, 12 stars, data-driven World.Props, new roads |
-| 44 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 44 | change14.ps1 | World fix (Module 52): Meadow/Forge hataye (change13 ke Beach/Snow/Neon se takra rahe the), Regions v2 (Southern Frontier = Beach/Snow/Neon, "More Areas" fallback), area banner, fast travel after first visit, region Map, building panels restored |
+| 45 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |

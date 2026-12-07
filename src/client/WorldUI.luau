@@ -28,6 +28,10 @@ local PANELS = {
 	Fusion = { gui = "HousefullFusion", panel = "FusionPanel" },
 	Equipment = { gui = "HousefullEquipment", panel = "EquipPanel" },
 	Skills = { gui = "HousefullSkills", panel = "SkillPanel" },
+	Spin = { gui = "HousefullSpin", panel = "SpinPanel" },
+	Missions = { gui = "HousefullMissions", panel = "MissionPanel" },
+	Decor = { gui = "HousefullDecor", panel = "DecorPanel" },
+	Titles = { gui = "HousefullTitles", panel = "TitlesPanel" },
 }
 
 local function corner(inst, radius)
@@ -251,7 +255,7 @@ function WorldUI.Init()
 				local accent = info and info.Accent or region.Accent
 				local row = makeRow(ZONE_ROW_HEIGHT, accent)
 
-				local name = label(row, `{zone.Name}  Â·  {info and info.Kind or "Area"}`, 15, Theme.Colors.Text)
+				local name = label(row, `{zone.Name}  -  {info and info.Kind or "Area"}`, 15, Theme.Colors.Text)
 				name.Position = UDim2.fromOffset(14, 5)
 				name.Size = UDim2.new(1, -110, 0, 20)
 
@@ -259,7 +263,7 @@ function WorldUI.Init()
 				sub.Position = UDim2.fromOffset(14, 27)
 				sub.Size = UDim2.new(1, -110, 0, 18)
 
-				local hint = label(row, info and table.concat(info.Highlights, "  Â·  ") or "", 11, accent, Theme.Font.Bold)
+				local hint = label(row, info and table.concat(info.Highlights, "  -  ") or "", 11, accent, Theme.Font.Bold)
 				hint.Position = UDim2.fromOffset(14, 48)
 				hint.Size = UDim2.new(1, -110, 0, 16)
 
