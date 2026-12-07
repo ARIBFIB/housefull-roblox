@@ -90,6 +90,9 @@ SkillService.Init(DataService) -- skill tree (change4); LevelService ke BAAD, An
 local MissionService = require(script.Parent.Services.MissionService)
 MissionService.Init(DataService) -- weekly + story missions (change5); AnalyticsHooks se pehle
 
+local AssetLoader = require(script.Parent.Services.AssetLoader)
+AssetLoader.Init() -- Creator Store models + safe load (change58); WorldService ke BAAD
+
 local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
 AnalyticsHooks.Init(DataService) -- analytics (change34); baaki sab services ke BAAD
 

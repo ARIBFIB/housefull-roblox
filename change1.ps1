@@ -1,14 +1,15 @@
 <#
- change57.ps1 - Housefull : Animation Pass 2/9 - CHARACTER v2 (change56 ke baad chalao).
- Chalane ka tareeka (Housefull folder me):   .\change57.ps1        (-Force = apne badle hue naye files bhi dobara likhe)
- Dobara chalana safe hai. Koi backup nahi banta. Sirf client-side visual: WalkSpeed / gameplay / data nahi badalta.
+ change58.ps1 - Housefull : Assets & Audio pass (change57 ke baad chalao).
+ Chalane ka tareeka (Housefull folder me):   .\change58.ps1        (-Force = apne badle hue naye files bhi dobara likhe)
+ Dobara chalana safe hai. Koi backup nahi banta. Aapke Assets.luau me daale hue IDs -Force ke bina kabhi nahi chhede jaate.
 
  Is change me:
-  1. Crouch: C ya Left Ctrl pakdo (dheere chalte / khade hue jhukna). Daudte hue C dabao = Slide (chhota, FOV kick + sound)
-  2. Carry: Courier / delivery jobs me peeth ke saamne package + dono haath aage. Job khatam = package chhota hokar ghaib
-  3. Idle fidget: 3+ second khade raho to kabhi idhar-udhar dekhna, kabhi angdai (random gap)
-  4. client/CharacterMove.luau (naya), CharacterAnim.luau me Extra pose hooks, Animations.Character2 settings, Main.client me load
-  5. Config version 0.57.0
+  1. shared/Assets.luau (naya): music / ambience / 3D awaaz / models ka ek registry. Khali Id = band. Built-in engine textures bhi.
+  2. client/AudioDirector.luau (naya): zone ke hisaab se music crossfade, din/raat/baarish/zone ambience, 3D awaaz. Sound/Music settings maanta hai
+  3. server/Services/AssetLoader.luau (naya): Creator Store models safe load (Script/Remote/Sound hata kar, suspicious reject), zameen par baithata hai
+  4. tools/upload-audio.ps1 (naya): assets\music, assets\ambience ki files Open Cloud se upload karke IDs Assets.luau me likhta hai
+  5. SettingsUI: Music toggle ab tab dikhta hai jab koi music Id bhara ho. Main.server / Main.client me load. docs/ASSETS.md. Config version 0.58.0
+ NOTE: koi asset ID banaya / andaza nahi kiya gaya. Roblox Creator Store yahan se browse nahi hota, isliye IDs aap daalo (docs/ASSETS.md).
 #>
 param(
     [switch]$Force
@@ -68,367 +69,697 @@ function Patch-ProjectFile([string]$RelPath, $Edits) {
     }
 }
 
-Info "change57: Character v2"
+Info "change58: Assets and Audio"
 
-Write-ProjectFile 'src/client/CharacterMove.luau' @'
+Write-ProjectFile 'src/shared/Assets.luau' @'
 --!nonstrict
--- CharacterMove (change57): Crouch / Slide / Carry / Idle fidget. Sab sirf is player ki screen par (visual).
--- CharacterAnim.Extra (Crouch, Slide, Carry, Look, Stretch: 0..1) likhta hai; CharacterAnim un se Motor6D pose banata hai.
--- WalkSpeed nahi chhedta (speed upgrades server se aate hain). "ReduceMotion" ho to sab band.
--- Settings: Animations.Character2.
+-- Assets (change58): saare bahari asset IDs EK jagah (music, ambience, 3D awaaz, models, built-in textures).
+-- Khali Id ("") = wo cheez band, game normal chalta hai. Koi ID banaya nahi gaya: apne Creator Store / upload kiye IDs yahan daalo,
+-- ya tools\upload-audio.ps1 chalao (assets\music\<Zone>.mp3 ko upload karke IDs khud yahan likh deta hai).
+-- Id sirf number ("123456") ya "rbxassetid://123456" dono chalta hai. Volume 0..1.
+-- Zone Id: Hub (zone ke bahar), Market, Park, Workshop, Beach, Snow, Tech, Desert, Cave.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+local Assets = {}
 
-local Animations = require(ReplicatedStorage.Shared.Animations)
-local Sfx = require(script.Parent.Sfx)
-local CharacterAnim = require(script.Parent.CharacterAnim)
-
-local CharacterMove = {}
-
-local player = Players.LocalPlayer
-local cfg = Animations.Character2
-local extra = CharacterAnim.Extra
-
-local crouchHeld = false
-local slideStart = -100
-local lastSlide = -100
-local carrying = false
-local package = nil
-local fidget = nil
-local idleTime = 0
-local nextFidget = os.clock() + 6
-
-local function reduced(): boolean
-	return player:GetAttribute("ReduceMotion") == true
+function Assets.Url(id): string
+	if id == nil then
+		return ""
+	end
+	local s = tostring(id)
+	if s == "" or s == "0" then
+		return ""
+	end
+	if s:find("rbxassetid://", 1, true) or s:find("rbxasset://", 1, true) then
+		return s
+	end
+	if s:match("^%d+$") then
+		return "rbxassetid://" .. s
+	end
+	return ""
 end
 
-local function smooth(x: number): number
-	x = math.clamp(x, 0, 1)
-	return x * x * (3 - 2 * x)
-end
-
-local function rig()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if humanoid and root and humanoid.Health > 0 then
-		return character, humanoid, root
-	end
-	return nil, nil, nil
-end
-
-local function flatSpeed(root: BasePart): number
-	local v = root.AssemblyLinearVelocity
-	return Vector3.new(v.X, 0, v.Z).Magnitude
-end
-
--- ---------------------------------------------------------------- Carry package
-local function removePackage(animated: boolean)
-	local p = package
-	package = nil
-	if not p or not p.Parent then
-		return
-	end
-	if animated and not reduced() then
-		TweenService:Create(p, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-			Size = Vector3.new(0.1, 0.1, 0.1),
-			Transparency = 1,
-		}):Play()
-		task.delay(0.25, function()
-			p:Destroy()
-		end)
-	else
-		p:Destroy()
-	end
-end
-
-local function buildPackage(animated: boolean)
-	removePackage(false)
-	local character = player.Character
-	local torso = character and character:FindFirstChild("UpperTorso")
-	if not torso then
-		return
-	end
-	local part = Instance.new("Part")
-	part.Name = "CarryPackage"
-	part.Color = cfg.PackageColor
-	part.Material = Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.Massless = true
-	local animate = animated and not reduced()
-	part.Size = if animate then Vector3.new(0.2, 0.2, 0.2) else cfg.PackageSize
-	part.CFrame = torso.CFrame * cfg.PackageOffset
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = torso
-	weld.Part1 = part
-	weld.Parent = part
-	part.Parent = character
-	package = part
-	if animate then
-		TweenService:Create(part, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = cfg.PackageSize }):Play()
-	end
-end
-
-local function setCarry(on: boolean)
-	if on == carrying then
-		return
-	end
-	carrying = on
-	if on then
-		buildPackage(true)
-		CharacterAnim.Play("Pickup")
-		Sfx.Play("Pop")
-	else
-		removePackage(true)
-		CharacterAnim.Play("Interact")
-		Sfx.Play("Pop", 0.1)
-	end
-end
-
--- ---------------------------------------------------------------- Update
-local function update(dt: number)
-	if reduced() then
-		extra.Crouch, extra.Slide, extra.Carry, extra.Look, extra.Stretch = 0, 0, 0, 0, 0
-		return
-	end
-	local character, humanoid, root = rig()
-	if not character then
-		return
-	end
-	local now = os.clock()
-	local speed = flatSpeed(root)
-	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-	local alpha = 1 - math.exp(-dt * 10)
-
-	-- Slide: shuru me jaldi neeche, aakhir me dheere wapas
-	local slideT = (now - slideStart) / cfg.SlideTime
-	local sliding = slideT >= 0 and slideT < 1
-	extra.Slide = if sliding then smooth(math.min(slideT / 0.2, 1, (1 - slideT) / 0.35)) else 0
-
-	-- Crouch: sirf dheere / khade hue (daudte waqt khada rehta hai)
-	local crouchTarget = if crouchHeld and grounded and not sliding and speed < cfg.CrouchMaxSpeed then 1 else 0
-	extra.Crouch += (crouchTarget - extra.Crouch) * alpha
-
-	extra.Carry += ((if carrying then 1 else 0) - extra.Carry) * alpha
-
-	-- Idle fidget
-	local standing = speed < 1 and grounded and extra.Crouch < 0.1 and not carrying
-	if standing then
-		idleTime += dt
-	else
-		idleTime = 0
-		fidget = nil
-	end
-	if fidget then
-		local f = (now - fidget.Start) / fidget.Duration
-		if f >= 1 then
-			fidget = nil
-			nextFidget = now + math.random(cfg.FidgetMin, cfg.FidgetMax)
-		else
-			local w = smooth(math.sin(f * math.pi))
-			if fidget.Kind == "Look" then
-				extra.Look = fidget.Dir * cfg.LookYaw * w
-			else
-				extra.Stretch = w
-			end
-		end
-	elseif standing and idleTime > 3 and now >= nextFidget then
-		local look = math.random() < 0.6
-		fidget = {
-			Kind = if look then "Look" else "Stretch",
-			Start = now,
-			Duration = if look then cfg.LookTime else cfg.StretchTime,
-			Dir = if math.random() < 0.5 then -1 else 1,
-		}
-	end
-	if not fidget then
-		local decay = math.exp(-dt * 8)
-		extra.Look *= decay
-		extra.Stretch *= decay
-	end
-end
-
-local function isCrouchKey(input: InputObject): boolean
-	return input.KeyCode == cfg.CrouchKey or input.KeyCode == Enum.KeyCode.LeftControl
-end
-
-function CharacterMove.IsCarrying(): boolean
-	return carrying
-end
-
-function CharacterMove.Init()
-	RunService.RenderStepped:Connect(update)
-
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not isCrouchKey(input) then
-			return
-		end
-		crouchHeld = true
-		if reduced() then
-			return
-		end
-		local character, humanoid, root = rig()
-		if not character then
-			return
-		end
-		local now = os.clock()
-		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-		if grounded and flatSpeed(root) >= cfg.SlideMinSpeed and now - lastSlide > cfg.SlideCooldown then
-			slideStart = now
-			lastSlide = now
-			Sfx.Play("Slide")
-			local ok, CameraFX = pcall(require, script.Parent.CameraFX)
-			if ok and type(CameraFX) == "table" and CameraFX.Zoom then
-				CameraFX.Zoom(cfg.SlideFov)
-			end
-		elseif grounded then
-			Sfx.Play("Crouch")
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(input)
-		if isCrouchKey(input) then
-			crouchHeld = false
-		end
-	end)
-
-	-- Delivery jobs (Courier ...): jab tak job chal rahi hai package utha kar chalo
-	task.spawn(function()
-		local remotes = ReplicatedStorage:WaitForChild("Remotes", 15)
-		local jobUpdate = remotes and remotes:WaitForChild("JobUpdate", 15)
-		if not jobUpdate then
-			return
-		end
-		jobUpdate.OnClientEvent:Connect(function(data)
-			setCarry(type(data) == "table" and data.ShowDistance == true)
-		end)
-	end)
-
-	-- Respawn ke baad job chal rahi ho to package dobara
-	player.CharacterAdded:Connect(function()
-		package = nil
-		if carrying then
-			task.wait(1)
-			if carrying then
-				buildPackage(false)
-			end
-		end
-	end)
-end
-
-return CharacterMove
-'@
-
-Patch-ProjectFile 'src/shared/Animations.luau' @(
-    @{
-        Label = 'Animations.Character2'
-        Done  = 'Animations.Character2'
-        Old   = 'return Animations'
-        New   = @'
--- change57: character v2 (CharacterMove.luau)
-Animations.Character2 = {
-	CrouchKey = Enum.KeyCode.C, -- pakdo = jhukna; daudte hue dabao = slide (Left Ctrl bhi chalta hai)
-	CrouchMaxSpeed = 10, -- isse tez chalne par khada rehta hai
-	SlideMinSpeed = 15, -- slide ke liye kam se kam raftar (studs/s)
-	SlideTime = 0.7,
-	SlideCooldown = 1.2,
-	SlideFov = 3, -- slide par FOV kick (degrees)
-	FidgetMin = 7, -- khade hone par idhar-udhar dekhne / angdai ke beech ka gap (seconds)
-	FidgetMax = 14,
-	LookYaw = 0.7, -- radians
-	LookTime = 2.6,
-	StretchTime = 1.8,
-	PackageSize = Vector3.new(1.3, 1.1, 1.1),
-	PackageOffset = CFrame.new(0, -0.15, -1.2),
-	PackageColor = Color3.fromRGB(196, 148, 98),
+Assets.Audio = {
+	FadeSeconds = 2.5, -- zone badalne par music crossfade
+	CheckSeconds = 2, -- raat / baarish check
+	NightFrom = 19, -- raat is ghante se (Lighting.ClockTime)
+	NightTo = 5.5,
 }
 
-return Animations
+-- Zone ke hisaab se background music. Default = jis zone ka track na ho (ya Hub).
+Assets.Music = {
+	Default = { Id = "", Volume = 0.25 },
+	Market = { Id = "", Volume = 0.25 },
+	Park = { Id = "", Volume = 0.25 },
+	Workshop = { Id = "", Volume = 0.25 },
+	Beach = { Id = "", Volume = 0.25 },
+	Snow = { Id = "", Volume = 0.25 },
+	Tech = { Id = "", Volume = 0.25 },
+	Desert = { Id = "", Volume = 0.25 },
+	Cave = { Id = "", Volume = 0.25 },
+}
+
+-- Loop hoti ambience (Sound effects ki setting maanti hai). Day / Night / Rain khud chalti hain, baaki zone ke naam se.
+Assets.Ambience = {
+	Day = { Id = "", Volume = 0.18 },
+	Night = { Id = "", Volume = 0.22 },
+	Rain = { Id = "", Volume = 0.3 },
+	Park = { Id = "", Volume = 0.2 },
+	Beach = { Id = "", Volume = 0.25 },
+	Snow = { Id = "", Volume = 0.22 },
+	Desert = { Id = "", Volume = 0.2 },
+	Cave = { Id = "", Volume = 0.22 },
+}
+
+-- 3D awaaz (door se halki, paas se tez). X, Z = zone center se offset. Misaal:
+-- { Name = "Fountain", Id = "", Zone = "Park", X = 0, Z = 0, Y = 4, Volume = 0.5, Range = 70 },
+Assets.Ambient3D = {}
+
+-- Creator Store models (server load karta hai, saare Script hata kar). Id khali = skip. Misaal:
+-- { Name = "OakTree", Id = "", Zone = "Park", X = 20, Z = -15, Rot = 0, Scale = 1, Collide = false },
+Assets.Models = {}
+
+-- Engine ke apne textures (koi upload / ID nahi chahiye, hamesha maujood)
+Assets.Textures = {
+	Sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+	Smoke = "rbxasset://textures/particles/smoke_main.dds",
+	Fire = "rbxasset://textures/particles/fire_main.dds",
+}
+
+-- Free models ki hifazat: Script / Remote / Sound hamesha hata diye jaate hain.
+-- Model me itne se zyada Script mile to model suspicious maan kar poora reject.
+Assets.Safety = {
+	MaxParts = 800,
+	RejectIfScripts = 3,
+}
+
+return Assets
 '@
-    }
+
+Write-ProjectFile 'src/client/AudioDirector.luau' @'
+--!nonstrict
+-- AudioDirector (change58): zone ke hisaab se music (crossfade), din/raat/baarish/zone ambience, aur 3D awaazein.
+-- Sab shared/Assets.luau se. Id khali ho to wo cheez chup. Sab sirf is player ke liye (client).
+-- Settings: "MusicOff" music band karta hai; "SfxOff" / "SfxVolume" ambience + 3D awaaz par lagte hain.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Assets = require(ReplicatedStorage.Shared.Assets)
+local World = require(ReplicatedStorage.Shared.World)
+
+local AudioDirector = {}
+
+local player = Players.LocalPlayer
+local cfg = Assets.Audio
+
+local music = nil -- { Sound, Id, Base }
+local layers = {} -- [name] = { Sound, Base, Last }
+local emitters = {} -- { Sound, Base }
+
+local function sfxScale(): number
+	if player:GetAttribute("SfxOff") == true then
+		return 0
+	end
+	local v = player:GetAttribute("SfxVolume")
+	return if type(v) == "number" then v else 1
+end
+
+local function musicScale(): number
+	if player:GetAttribute("MusicOff") == true then
+		return 0
+	end
+	local v = player:GetAttribute("MusicVolume")
+	return if type(v) == "number" then v else 1
+end
+
+local function fadeTo(sound: Sound, volume: number, seconds: number, destroyAfter: boolean?)
+	TweenService:Create(sound, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Volume = volume }):Play()
+	if destroyAfter then
+		task.delay(seconds + 0.2, function()
+			if sound.Parent then
+				sound:Destroy()
+			end
+		end)
+	end
+end
+
+local function newLoop(name: string, url: string): Sound
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = url
+	sound.Looped = true
+	sound.Volume = 0
+	sound.Parent = SoundService
+	sound:Play()
+	return sound
+end
+
+-- ---------- zone / waqt ----------
+
+local function currentZone(): string
+	local zone = player:GetAttribute("AreaZone")
+	if type(zone) ~= "string" or zone == "" then
+		return "Hub"
+	end
+	return zone
+end
+
+local function isNight(): boolean
+	local t = Lighting.ClockTime
+	return t >= cfg.NightFrom or t < cfg.NightTo
+end
+
+local function isRaining(): boolean
+	return Workspace:GetAttribute("Weather") == "Rain"
+end
+
+-- ---------- music ----------
+
+local function refreshMusic()
+	local zone = currentZone()
+	local entry = Assets.Music[zone]
+	if not entry or Assets.Url(entry.Id) == "" then
+		entry = Assets.Music.Default
+	end
+	local url = if entry then Assets.Url(entry.Id) else ""
+	if music and music.Id == url then
+		fadeTo(music.Sound, music.Base * musicScale(), 0.6)
+		return
+	end
+	if music then
+		fadeTo(music.Sound, 0, cfg.FadeSeconds, true)
+		music = nil
+	end
+	if url == "" then
+		return
+	end
+	local sound = newLoop("HousefullTrack", url)
+	music = { Sound = sound, Id = url, Base = entry.Volume or 0.25 }
+	fadeTo(sound, music.Base * musicScale(), cfg.FadeSeconds)
+end
+
+-- ---------- ambience ----------
+
+local function layerWanted(name: string): boolean
+	if name == "Night" then
+		return isNight() and not isRaining()
+	elseif name == "Rain" then
+		return isRaining()
+	elseif name == "Day" then
+		return not isNight() and not isRaining()
+	end
+	return currentZone() == name
+end
+
+local function refreshLayers()
+	local scale = sfxScale()
+	for name, layer in layers do
+		local target = if layerWanted(name) then layer.Base * scale else 0
+		if math.abs(target - layer.Last) > 0.005 then
+			layer.Last = target
+			fadeTo(layer.Sound, target, cfg.FadeSeconds)
+		end
+	end
+end
+
+local function refreshEmitters()
+	local scale = sfxScale()
+	for _, e in emitters do
+		e.Sound.Volume = e.Base * scale
+	end
+end
+
+local function buildEmitters()
+	local list = Assets.Ambient3D
+	if type(list) ~= "table" then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "HousefullAudio"
+	folder.Parent = Workspace
+	for _, entry in list do
+		local url = Assets.Url(entry.Id)
+		if url ~= "" then
+			local zone = entry.Zone and World.ZoneById[entry.Zone]
+			local cx = if zone then zone.X else 0
+			local cz = if zone then zone.Z else 0
+			local part = Instance.new("Part")
+			part.Name = entry.Name or "AudioEmitter"
+			part.Size = Vector3.new(1, 1, 1)
+			part.Transparency = 1
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Position = Vector3.new(cx + (entry.X or 0), World.GroundY + (entry.Y or 3), cz + (entry.Z or 0))
+			part.Parent = folder
+			local sound = Instance.new("Sound")
+			sound.SoundId = url
+			sound.Looped = true
+			sound.Volume = 0
+			sound.RollOffMode = Enum.RollOffMode.InverseTapered
+			sound.RollOffMinDistance = 8
+			sound.RollOffMaxDistance = entry.Range or 60
+			sound.Parent = part
+			sound:Play()
+			table.insert(emitters, { Sound = sound, Base = entry.Volume or 0.4 })
+		end
+	end
+	refreshEmitters()
+end
+
+function AudioDirector.Init()
+	for name, entry in Assets.Ambience do
+		local url = Assets.Url(entry.Id)
+		if url ~= "" then
+			layers[name] = { Sound = newLoop("Amb" .. name, url), Base = entry.Volume or 0.2, Last = 0 }
+		end
+	end
+	buildEmitters()
+
+	refreshMusic()
+	refreshLayers()
+
+	player:GetAttributeChangedSignal("AreaZone"):Connect(function()
+		refreshMusic()
+		refreshLayers()
+	end)
+	player:GetAttributeChangedSignal("MusicOff"):Connect(refreshMusic)
+	player:GetAttributeChangedSignal("MusicVolume"):Connect(refreshMusic)
+	for _, attribute in { "SfxOff", "SfxVolume" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			for _, layer in layers do
+				layer.Last = -1 -- zabardasti dobara set
+			end
+			refreshLayers()
+			refreshEmitters()
+		end)
+	end
+	Workspace:GetAttributeChangedSignal("Weather"):Connect(refreshLayers)
+
+	task.spawn(function()
+		while true do
+			task.wait(cfg.CheckSeconds)
+			refreshLayers()
+		end
+	end)
+end
+
+return AudioDirector
+'@
+
+Write-ProjectFile 'src/server/Services/AssetLoader.luau' @'
+--!nonstrict
+-- AssetLoader (change58): Assets.Models ke Creator Store models ko safe tareeke se world me lagata hai.
+-- Safe = har Script / LocalScript / ModuleScript / Remote / Bindable / Sound hata diya jaata hai; bahut zyada Script wala model reject;
+-- bahut bade (MaxParts se zyada) model reject. Sab parts Anchored. Zone ke center se offset, zameen par baithta hai.
+-- InsertService.LoadAsset ke liye model public (free) ya aapka apna hona chahiye. Fail ho to sirf warn, game chalta rahe.
+-- Init WorldService.Init ke BAAD chalao (World ki zameen tab tak ban chuki hoti hai).
+
+local InsertService = game:GetService("InsertService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Assets = require(ReplicatedStorage.Shared.Assets)
+local World = require(ReplicatedStorage.Shared.World)
+
+local AssetLoader = {}
+
+local templates = {} -- [assetId] = Model | false
+
+local function isBanned(inst: Instance): boolean
+	return inst:IsA("LuaSourceContainer")
+		or inst:IsA("RemoteEvent")
+		or inst:IsA("RemoteFunction")
+		or inst:IsA("BindableEvent")
+		or inst:IsA("BindableFunction")
+		or inst:IsA("Sound")
+end
+
+-- true = model theek hai (kharab cheezein hata di gayin), false = reject
+local function sanitize(model: Instance, label: string): boolean
+	local scripts = 0
+	local parts = 0
+	local doomed = {}
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("LuaSourceContainer") then
+			scripts += 1
+		end
+		if inst:IsA("BasePart") then
+			parts += 1
+		end
+		if isBanned(inst) then
+			table.insert(doomed, inst)
+		end
+	end
+	if scripts >= Assets.Safety.RejectIfScripts then
+		warn(`[Assets] {label}: {scripts} script mile, model suspicious, reject kiya.`)
+		return false
+	end
+	if parts > Assets.Safety.MaxParts then
+		warn(`[Assets] {label}: {parts} parts (limit {Assets.Safety.MaxParts}), bahut bhari, reject kiya.`)
+		return false
+	end
+	for _, inst in doomed do
+		inst:Destroy()
+	end
+	if #doomed > 0 then
+		print(`[Assets] {label}: {#doomed} script/remote/sound hata diye.`)
+	end
+	return true
+end
+
+local function loadTemplate(entry)
+	local id = tonumber(Assets.Url(entry.Id):match("%d+"))
+	if not id then
+		return nil
+	end
+	if templates[id] ~= nil then
+		return templates[id] or nil
+	end
+	local label = entry.Name or tostring(id)
+	local ok, container = pcall(InsertService.LoadAsset, InsertService, id)
+	if not ok or not container then
+		warn(`[Assets] {label} ({id}) load nahi hua: {container}`)
+		templates[id] = false
+		return nil
+	end
+	local model = container
+	local children = container:GetChildren()
+	if #children == 1 then
+		model = children[1]
+	end
+	if not model:IsA("Model") then
+		local wrap = Instance.new("Model")
+		for _, child in children do
+			child.Parent = wrap
+		end
+		model = wrap
+	end
+	if not sanitize(model, label) then
+		templates[id] = false
+		container:Destroy()
+		return nil
+	end
+	model.Parent = nil
+	container:Destroy()
+	templates[id] = model
+	return model
+end
+
+local function zoneCenter(zoneId: string?): (number, number)
+	local zone = zoneId and World.ZoneById[zoneId]
+	if zone then
+		return zone.X, zone.Z
+	end
+	return 0, 0
+end
+
+local function place(folder: Folder, entry)
+	local template = loadTemplate(entry)
+	if not template then
+		return
+	end
+	local model = template:Clone()
+	model.Name = entry.Name or "AssetModel"
+	local collide = entry.Collide
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") then
+			inst.Anchored = true
+			if collide ~= nil then
+				inst.CanCollide = collide
+			end
+			if inst.Size.Magnitude < 1.5 then
+				inst.CastShadow = false
+			end
+		end
+	end
+	if entry.Scale and entry.Scale ~= 1 then
+		pcall(function()
+			model:ScaleTo(entry.Scale)
+		end)
+	end
+	local cx, cz = zoneCenter(entry.Zone)
+	local x, z = cx + (entry.X or 0), cz + (entry.Z or 0)
+	model:PivotTo(CFrame.new(x, World.GroundY, z) * CFrame.Angles(0, math.rad(entry.Rot or 0), 0))
+	-- zameen par baithao: model ka sabse neecha hissa = ground
+	local boxCf, boxSize = model:GetBoundingBox()
+	local bottom = boxCf.Position.Y - boxSize.Y / 2
+	model:PivotTo(model:GetPivot() + Vector3.new(0, World.GroundY + (entry.Y or 0) - bottom, 0))
+	model.Parent = folder
+end
+
+function AssetLoader.Init()
+	local list = Assets.Models
+	if type(list) ~= "table" or #list == 0 then
+		return
+	end
+	local folder = Workspace:FindFirstChild("WorldAssets")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "WorldAssets"
+		folder.Parent = Workspace
+	end
+	for _, entry in list do
+		if Assets.Url(entry.Id) ~= "" then
+			task.spawn(function()
+				local ok, err = pcall(place, folder, entry)
+				if not ok then
+					warn(`[Assets] {entry.Name or entry.Id} lagane me galti: {err}`)
+				end
+			end)
+		end
+	end
+end
+
+return AssetLoader
+'@
+
+Write-ProjectFile 'tools/upload-audio.ps1' @'
+<#
+ upload-audio.ps1 - assets\music\<Zone>.mp3 aur assets\ambience\<Name>.mp3 ko Roblox par upload karke ID src\shared\Assets.luau me likhta hai.
+ Chalane se pehle (ek baar): Creator Hub > Open Cloud > API Keys me key banao (Assets: Read + Write), phir PowerShell me:
+   $env:ROBLOX_API_KEY = "aapki-key"
+   .\tools\upload-audio.ps1 -UserId 123456789        (group ho to -GroupId 123456)
+ File ke naam Assets.luau ke key se milne chahiye, jaise Park.mp3, Beach.ogg, Rain.mp3, Night.mp3, Default.mp3.
+ Sirf aisi audio upload karo jiska haq aapke paas ho (apni banayi / licensed / CC0). Jo key pehle se ID rakhti hai use chhod deta hai (-Force = dobara upload).
+#>
+param(
+    [string]$UserId = $env:ROBLOX_USER_ID,
+    [string]$GroupId = $env:ROBLOX_GROUP_ID,
+    [string]$ApiKey = $env:ROBLOX_API_KEY,
+    [switch]$Force
 )
 
-Patch-ProjectFile 'src/client/CharacterAnim.luau' @(
-    @{
-        Label = 'Extra pose table'
-        Done  = 'CharacterAnim.Extra'
-        Old   = 'local CharacterAnim = {}'
-        New   = @'
-local CharacterAnim = {}
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path $PSScriptRoot -Parent
+if (-not $Root) { $Root = (Get-Location).Path }
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+Add-Type -AssemblyName System.Net.Http
 
--- change57: CharacterMove in values ko likhta hai (0..1): jhukna, slide, saaman uthana, idhar-udhar dekhna, angdai
-CharacterAnim.Extra = { Crouch = 0, Slide = 0, Carry = 0, Look = 0, Stretch = 0 }
-local extra = CharacterAnim.Extra
-'@
-    },
-    @{
-        Label = 'root dip'
-        Done  = 'extra.Slide * 0.45'
-        Old   = 'local rootOffset = CFrame.new(0, hop - landKick * cfg.LandDip, 0)'
-        New   = 'local rootOffset = CFrame.new(0, hop - landKick * cfg.LandDip - extra.Crouch * 0.5 - extra.Slide * 0.45, 0)'
-    },
-    @{
-        Label = 'waist'
-        Done  = 'extra.Stretch * 0.12'
-        Old   = '- wk * 0.22 * swing, 0, s.Bank)'
-        New   = '- wk * 0.22 * swing - extra.Crouch * 0.3 + extra.Slide * 0.5 + extra.Stretch * 0.12, 0, s.Bank)'
-    },
-    @{
-        Label = 'neck'
-        Done  = 'extra.Look,'
-        Old   = '+ wk * 0.1 * swing, 0, -s.Bank * 0.6)'
-        New   = '+ wk * 0.1 * swing + extra.Crouch * 0.2 - extra.Slide * 0.3, extra.Look, -s.Bank * 0.6)'
-    },
-    @{
-        Label = 'right arm stretch'
-        Done  = 'extra.Stretch * 2.4'
-        Old   = 'local right = s.Air * 0.5 + sway + '
-        New   = 'local right = s.Air * 0.5 + sway + extra.Stretch * 2.4 + '
-    },
-    @{
-        Label = 'left arm stretch'
-        Done  = 'extra.Stretch * 2.3'
-        Old   = 'local left = s.Air * 0.5 - sway + '
-        New   = 'local left = s.Air * 0.5 - sway + extra.Stretch * 2.3 + '
-    },
-    @{
-        Label = 'right arm carry'
-        Done  = 'extra.Carry * 1.3'
-        Old   = 'local reachRight = wr * 1.1 + wi * 0.9 + wk * (0.2 + 2.0 * swing)'
-        New   = 'local reachRight = wr * 1.1 + wi * 0.9 + wk * (0.2 + 2.0 * swing) + extra.Carry * 1.3'
-    },
-    @{
-        Label = 'left arm carry'
-        Done  = 'extra.Carry * 1.25'
-        Old   = 'local reachLeft = wi * 0.9 + wk * (0.1 + 1.2 * swing)'
-        New   = 'local reachLeft = wi * 0.9 + wk * (0.1 + 1.2 * swing) + extra.Carry * 1.25'
+if (-not $ApiKey) { Write-Host "ROBLOX_API_KEY set nahi hai." -ForegroundColor Red; exit 1 }
+if (-not $UserId -and -not $GroupId) { Write-Host "-UserId ya -GroupId do." -ForegroundColor Red; exit 1 }
+
+$assetsFile = Join-Path $Root 'src\shared\Assets.luau'
+$text = [System.IO.File]::ReadAllText($assetsFile).Replace("`r`n", "`n")
+
+function Get-Section([string]$name) {
+    $m = [regex]::Match($text, "(?s)Assets\.$name = \{.*?\n\}")
+    return $m
+}
+
+function Test-HasId([string]$section, [string]$key) {
+    $m = Get-Section $section
+    if (-not $m.Success) { return $null }
+    $k = [regex]::Match($m.Value, "(?m)^\t$key = \{ Id = `"([^`"]*)`"")
+    if (-not $k.Success) { return $null }
+    return ($k.Groups[1].Value -ne '')
+}
+
+function Set-AssetId([string]$section, [string]$key, [string]$id) {
+    $m = Get-Section $section
+    $new = [regex]::Replace($m.Value, "(?m)^(\t$key = \{ Id = `")[^`"]*(`")", "`${1}$id`${2}")
+    $script:text = $text.Substring(0, $m.Index) + $new + $text.Substring($m.Index + $m.Length)
+}
+
+function Send-Audio([string]$path, [string]$name) {
+    $ext = [System.IO.Path]::GetExtension($path).ToLower()
+    $mime = switch ($ext) { '.mp3' { 'audio/mpeg' } '.ogg' { 'audio/ogg' } '.wav' { 'audio/wav' } default { throw "Format $ext nahi chalta (mp3/ogg/wav)" } }
+    $creator = if ($GroupId) { @{ groupId = "$GroupId" } } else { @{ userId = "$UserId" } }
+    $meta = @{ assetType = 'Audio'; displayName = "Housefull $name"; description = 'Housefull game audio'; creationContext = @{ creator = $creator } } | ConvertTo-Json -Depth 6 -Compress
+
+    $client = New-Object System.Net.Http.HttpClient
+    $client.DefaultRequestHeaders.Add('x-api-key', $ApiKey)
+    $form = New-Object System.Net.Http.MultipartFormDataContent
+    $form.Add((New-Object System.Net.Http.StringContent($meta, [System.Text.Encoding]::UTF8, 'application/json')), 'request')
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $file = New-Object System.Net.Http.ByteArrayContent(,$bytes)
+    $file.Headers.ContentType = New-Object System.Net.Http.Headers.MediaTypeHeaderValue($mime)
+    $form.Add($file, 'fileContent', [System.IO.Path]::GetFileName($path))
+
+    $resp = $client.PostAsync('https://apis.roblox.com/assets/v1/assets', $form).Result
+    $body = $resp.Content.ReadAsStringAsync().Result
+    if (-not $resp.IsSuccessStatusCode) { throw "Upload fail ($($resp.StatusCode)): $body" }
+    $op = $body | ConvertFrom-Json
+    $opPath = $op.path
+    for ($i = 0; $i -lt 40; $i++) {
+        if ($op.done) { break }
+        Start-Sleep -Seconds 3
+        $op = Invoke-RestMethod -Uri "https://apis.roblox.com/assets/v1/$opPath" -Headers @{ 'x-api-key' = $ApiKey }
     }
+    if (-not $op.done) { throw "Moderation abhi chal rahi hai, thodi der baad dobara chalao ($opPath)" }
+    if ($op.error) { throw "Roblox ne reject kiya: $($op.error.message)" }
+    return $op.response.assetId
+}
+
+$jobs = @(
+    @{ Dir = 'assets\music'; Section = 'Music' },
+    @{ Dir = 'assets\ambience'; Section = 'Ambience' }
+)
+$done = 0
+foreach ($job in $jobs) {
+    $dir = Join-Path $Root $job.Dir
+    if (-not (Test-Path $dir)) { continue }
+    foreach ($f in Get-ChildItem $dir -File | Where-Object { $_.Extension -match '^\.(mp3|ogg|wav)$' }) {
+        $key = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+        $has = Test-HasId $job.Section $key
+        if ($null -eq $has) { Write-Host "[WARN] $($job.Section).$key Assets.luau me nahi hai, $($f.Name) chhoda" -ForegroundColor Yellow; continue }
+        if ($has -and -not $Force) { Write-Host "[INFO] $($job.Section).$key me ID pehle se hai, chhoda (-Force se dobara)" -ForegroundColor Cyan; continue }
+        Write-Host "[INFO] Upload: $($f.Name)" -ForegroundColor Cyan
+        try {
+            $id = Send-Audio $f.FullName $key
+            Set-AssetId $job.Section $key "$id"
+            [System.IO.File]::WriteAllText($assetsFile, $text, $Utf8NoBom)
+            Write-Host "[ OK ] $($job.Section).$key = $id" -ForegroundColor Green
+            $done++
+        } catch {
+            Write-Host "[FAIL] $($f.Name): $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+}
+Write-Host "Khatam: $done audio upload hui. Studio me Rojo se sync karo." -ForegroundColor Green
+'@
+
+Write-ProjectFile 'docs/ASSETS.md' @'
+# Housefull assets (change58)
+
+Saare bahari asset IDs `src/shared/Assets.luau` me. Khali Id = wo cheez band (game normal).
+
+## Music / ambience
+1. Apni audio chuno (Creator Store me "Audio" tab, ya apni banayi / licensed / CC0). Sirf wahi jo aapke use ke liye allowed ho.
+2. Ya to Id seedha `Assets.Music.Park.Id = "123456"` me likho,
+3. Ya file `assets/music/Park.mp3` (ambience: `assets/ambience/Rain.mp3`) rakho aur `$env:ROBLOX_API_KEY` set karke `.\tools\upload-audio.ps1 -UserId <id>` chalao. IDs khud likh jaate hain.
+
+Music zone badalte hi crossfade hota hai. Settings ka "Music" toggle ab tab dikhta hai jab koi music Id bhara ho.
+Ambience: Day / Night / Rain khud, baaki zone ke naam se. Ambience + 3D awaaz "Sound effects" ki setting maanti hain.
+
+## Models (Creator Store)
+`Assets.Models` me entry daalo: `{ Name = "OakTree", Id = "<assetId>", Zone = "Park", X = 20, Z = -15, Rot = 0, Scale = 1, Collide = false }`.
+Server load karte waqt Script / Remote / Sound sab hata deta hai, 3+ Script wale model ko reject karta hai, 800 se zyada parts wale ko reject karta hai.
+Phir bhi pehle model Studio me khud dekho (Toolbox me insert karke Scripts check karo). Sirf public / apne models LoadAsset se chalte hain.
+
+## 3D awaaz
+`Assets.Ambient3D` me `{ Name = "Fountain", Id = "<audioId>", Zone = "Park", X = 0, Z = 0, Y = 4, Volume = 0.5, Range = 70 }`.
+'@
+
+Patch-ProjectFile 'src/shared/Config.luau' @(
+    @{ Label = 'version'
+       Old = @'
+	Version = "0.57.0",
+'@
+       New = @'
+	Version = "0.58.0",
+'@
+       Done = @'
+	Version = "0.58.0",
+'@ }
+)
+
+Patch-ProjectFile 'src/server/Main.server.luau' @(
+    @{ Label = 'AssetLoader'
+       Old = @'
+local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
+'@
+       New = @'
+local AssetLoader = require(script.Parent.Services.AssetLoader)
+AssetLoader.Init() -- Creator Store models + safe load (change58); WorldService ke BAAD
+
+local AnalyticsHooks = require(script.Parent.Services.AnalyticsHooks)
+'@
+       Done = @'
+AssetLoader.Init()
+'@ }
 )
 
 Patch-ProjectFile 'src/client/Main.client.luau' @(
-    @{
-        Label = 'CharacterMove load'
-        Done  = '"CharacterMove"'
-        Old   = '"CharacterAnim", "CameraFX", "UIMotion"'
-        New   = '"CharacterAnim", "CharacterMove", "CameraFX", "UIMotion"'
-    }
+    @{ Label = 'AudioDirector'
+       Old = @'
+"BuildingFX", "ClaimFX" }
+'@
+       New = @'
+"BuildingFX", "ClaimFX", "AudioDirector" }
+'@
+       Done = @'
+"ClaimFX", "AudioDirector" }
+'@ }
 )
 
-Patch-ProjectFile 'src/shared/Config.luau' @(
-    @{
-        Label = 'Version 0.57.0'
-        Done  = 'Version = "0.57.0"'
-        Old   = 'Version = "0.56.0"'
-        New   = 'Version = "0.57.0"'
-    }
+Patch-ProjectFile 'src/client/SettingsUI.luau' @(
+    @{ Label = 'HAS_MUSIC const'
+       Old = @'
+local MUSIC_ID = ""
+local MUSIC_VOLUME = 0.25
+'@
+       New = @'
+local MUSIC_ID = ""
+local MUSIC_VOLUME = 0.25
+
+-- change58: zone music shared/Assets.luau se (AudioDirector). Koi Id bhara ho to Music toggle dikhao.
+local HAS_MUSIC = MUSIC_ID ~= ""
+do
+	local ok, Assets = pcall(function()
+		return require(ReplicatedStorage.Shared.Assets)
+	end)
+	if ok and type(Assets) == "table" then
+		for _, entry in Assets.Music do
+			if Assets.Url(entry.Id) ~= "" then
+				HAS_MUSIC = true
+			end
+		end
+	end
+end
+'@
+       Done = @'
+local HAS_MUSIC
+'@ }
+    @{ Label = 'rowCount'
+       Old = @'
+	local rowCount = if MUSIC_ID ~= "" then 3 else 2
+'@
+       New = @'
+	local rowCount = if HAS_MUSIC then 3 else 2
+'@
+       Done = @'
+if HAS_MUSIC then 3 else 2
+'@ }
+    @{ Label = 'music toggle row'
+       Old = @'
+	if MUSIC_ID ~= "" then
+		makeToggleRow("Music", "MusicOff")
+'@
+       New = @'
+	if HAS_MUSIC then
+		makeToggleRow("Music", "MusicOff")
+'@
+       Done = @'
+	if HAS_MUSIC then
+		makeToggleRow("Music", "MusicOff")
+'@ }
 )
 
-Info "change57 khatam. Test: C pakdo (jhukna), daudte hue C (slide), Courier job (package), 3 sec khade raho (fidget). Agla: change58 (Pets v2)."
+Write-Host ""
+Ok "change58 tayyar. Rojo sync karo. Music / ambience / models ke liye docs\ASSETS.md dekho (IDs khali hain, abhi sab chup)."

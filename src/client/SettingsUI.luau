@@ -15,6 +15,21 @@ local SettingsUI = {}
 local MUSIC_ID = ""
 local MUSIC_VOLUME = 0.25
 
+-- change58: zone music shared/Assets.luau se (AudioDirector). Koi Id bhara ho to Music toggle dikhao.
+local HAS_MUSIC = MUSIC_ID ~= ""
+do
+	local ok, Assets = pcall(function()
+		return require(ReplicatedStorage.Shared.Assets)
+	end)
+	if ok and type(Assets) == "table" then
+		for _, entry in Assets.Music do
+			if Assets.Url(entry.Id) ~= "" then
+				HAS_MUSIC = true
+			end
+		end
+	end
+end
+
 local ROW_HEIGHT = 48
 local GAP = Theme.Space.S
 
@@ -30,7 +45,7 @@ function SettingsUI.Init()
 	-- MenuBar gui ka pehla TextButton apni bar me le jayega
 	local toggle = UIKit.Button(gui, { Name = "SettingsToggle", Text = "Settings", Variant = "Neutral" })
 
-	local rowCount = if MUSIC_ID ~= "" then 3 else 2
+	local rowCount = if HAS_MUSIC then 3 else 2
 	local panelHeight = 54 + rowCount * (ROW_HEIGHT + GAP) + 60
 	local panel, content = UIKit.Panel(gui, {
 		Name = "SettingsPanel",
@@ -69,7 +84,7 @@ function SettingsUI.Init()
 	end
 
 	makeToggleRow("Sound effects", "SfxOff")
-	if MUSIC_ID ~= "" then
+	if HAS_MUSIC then
 		makeToggleRow("Music", "MusicOff")
 	end
 

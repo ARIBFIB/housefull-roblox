@@ -2,7 +2,7 @@
 -- Shared settings used by both server and client.
 local Config = {
 	GameName = "Housefull",
-	Version = "0.57.0",
+	Version = "0.58.0",
 
 	-- Data
 	DataStoreName = "HousefullPlayerData_v1",
