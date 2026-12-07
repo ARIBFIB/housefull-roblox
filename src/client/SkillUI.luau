@@ -1,35 +1,18 @@
 --!nonstrict
--- SkillUI (change4): "Skills" panel. Sab numbers server (SkillState) aur shared/Skills.luau se aate hain.
+-- SkillUI (change9): "Skills" panel, ab UIKit design system se. Sab numbers server (SkillState) aur shared/Skills.luau se aate hain.
+-- Rank progress bar, CostButton ("Need 1 more skill points (you have 0)"), aur reset ke liye Confirm popup.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Skills = require(ReplicatedStorage.Shared.Skills)
+local UIKit = require(script.Parent.UIKit)
 
 local SkillUI = {}
 
-local ROW_HEIGHT = 74
-
-local function corner(inst, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 8)
-	c.Parent = inst
-end
-
-local function label(parent, text, size, color, font)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.Font = font or Theme.Font.Bold
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = parent
-	return l
-end
+local ROW_HEIGHT = 78
+local GAP = Theme.Space.S
 
 function SkillUI.Init()
 	local player = Players.LocalPlayer
@@ -45,61 +28,33 @@ function SkillUI.Init()
 	gui.DisplayOrder = 6
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- MenuBar is button ko apni bar me le jayega
-	local toggle = Instance.new("TextButton")
-	toggle.Text = "Skills"
-	toggle.Font = Theme.Font.Bold
-	toggle.TextSize = 14
-	toggle.TextColor3 = Color3.fromRGB(20, 20, 20)
-	toggle.BackgroundColor3 = Color3.fromRGB(190, 160, 255)
-	toggle.Size = UDim2.fromOffset(110, 40)
-	toggle.Parent = gui
-	corner(toggle, 8)
+	-- MenuBar gui ka pehla TextButton apni bar me le jayega
+	local toggle = UIKit.Button(gui, { Name = "SkillsToggle", Text = "Skills", Variant = "Secondary" })
 
-	local panel = Instance.new("Frame")
-	panel.Name = "SkillPanel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(440, 540)
-	panel.BackgroundColor3 = Theme.Colors.Panel
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, Theme.Radius)
+	local panel, content = UIKit.Panel(gui, {
+		Name = "SkillPanel",
+		Title = "Skills",
+		Size = UDim2.fromOffset(440, 540),
+	})
 
-	local title = label(panel, "Skills", 22, Theme.Colors.Text, Theme.Font.Black)
-	title.Position = UDim2.fromOffset(16, 10)
-	title.Size = UDim2.new(0.4, 0, 0, 30)
-
-	local pointsLabel = label(panel, "Skill points: 0", 16, Theme.Colors.Accent)
+	local pointsLabel = UIKit.Text(panel, "Skill points: 0", "Currency", Theme.Colors.Accent)
+	pointsLabel.AnchorPoint = Vector2.new(1, 0)
+	pointsLabel.Position = UDim2.new(1, -52, 0, 14)
+	pointsLabel.Size = UDim2.fromOffset(190, 24)
 	pointsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	pointsLabel.Position = UDim2.new(1, -60, 0, 14)
-	pointsLabel.Size = UDim2.new(0.5, 0, 0, 24)
-
-	local close = Instance.new("TextButton")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 12)
-	close.Size = UDim2.fromOffset(32, 32)
-	close.Text = "X"
-	close.Font = Theme.Font.Bold
-	close.TextSize = 16
-	close.TextColor3 = Color3.fromRGB(20, 20, 20)
-	close.BackgroundColor3 = Theme.Colors.Bad
-	close.Parent = panel
-	corner(close, 8)
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Position = UDim2.fromOffset(12, 54)
-	scroll.Size = UDim2.new(1, -24, 1, -118)
+	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
+	scroll.Size = UDim2.new(1, 0, 1, -(Theme.Button.Height + GAP))
 	scroll.ScrollBarThickness = 6
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.Parent = panel
-
+	scroll.Parent = content
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, GAP)
 	layout.Parent = scroll
 
 	local rows = {}
@@ -107,98 +62,97 @@ function SkillUI.Init()
 
 	for _, branch in Skills.Branches do
 		order += 1
-		local header = label(scroll, `{branch.Name}  -  {branch.Desc}`, 15, branch.Color)
+		local header = UIKit.Text(scroll, `{branch.Name}  -  {branch.Desc}`, "Sub", branch.Color)
 		header.LayoutOrder = order
 		header.Size = UDim2.new(1, -8, 0, 24)
 
 		for _, def in Skills.List do
 			if def.Branch == branch.Id then
 				order += 1
-				local row = Instance.new("Frame")
-				row.LayoutOrder = order
-				row.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-				row.BackgroundColor3 = Theme.Colors.PanelAlt
-				row.Parent = scroll
-				corner(row, 10)
+				local card = UIKit.Card(scroll, { Name = "Row_" .. def.Id, Height = ROW_HEIGHT, LayoutOrder = order })
+				card.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
 
-				local name = label(row, def.Name, 17, Theme.Colors.Text)
+				local name = UIKit.Text(card, def.Name, "Item")
 				name.Position = UDim2.fromOffset(12, 6)
-				name.Size = UDim2.new(1, -110, 0, 22)
+				name.Size = UDim2.new(1, -118, 0, 22)
 
-				local desc = label(row, def.Desc, 12, Theme.Colors.Muted, Theme.Font.Regular)
+				local desc = UIKit.Text(card, def.Desc, "Desc", Theme.Colors.Muted)
 				desc.Position = UDim2.fromOffset(12, 28)
-				desc.Size = UDim2.new(1, -110, 0, 16)
+				desc.Size = UDim2.new(1, -118, 0, 16)
 
-				local effect = label(row, "", 13, Theme.Colors.Good)
-				effect.Position = UDim2.fromOffset(12, 48)
-				effect.Size = UDim2.new(1, -110, 0, 18)
+				local effect = UIKit.Text(card, "", "Sub", Theme.Colors.Success)
+				effect.Position = UDim2.fromOffset(12, 46)
+				effect.Size = UDim2.new(1, -118, 0, 16)
 
-				local buy = Instance.new("TextButton")
-				buy.AnchorPoint = Vector2.new(1, 0.5)
-				buy.Position = UDim2.new(1, -10, 0.5, 0)
-				buy.Size = UDim2.fromOffset(86, 54)
-				buy.Font = Theme.Font.Bold
-				buy.TextSize = 14
-				buy.TextColor3 = Color3.fromRGB(20, 20, 20)
-				buy.Parent = row
-				corner(buy, 8)
+				local bar = UIKit.ProgressBar(card, { Height = 6, Color = branch.Color })
+				bar.Frame.Position = UDim2.fromOffset(12, 66)
+				bar.Frame.Size = UDim2.new(1, -118, 0, 6)
 
-				buy.Activated:Connect(function()
-					buyRemote:FireServer(def.Id)
-				end)
+				local buy = UIKit.CostButton(card, {
+					Name = "Learn",
+					Label = "Learn",
+					Variant = "Upgrade",
+					Currency = "skill points",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -10, 0.5, 0),
+					Size = UDim2.fromOffset(86, 54),
+					OnClick = function()
+						buyRemote:FireServer(def.Id)
+					end,
+				})
 
-				rows[def.Id] = { row = row, name = name, effect = effect, buy = buy }
+				rows[def.Id] = { card = card, name = name, effect = effect, bar = bar, buy = buy }
 			end
 		end
 	end
-
-	local respec = Instance.new("TextButton")
-	respec.AnchorPoint = Vector2.new(0.5, 1)
-	respec.Position = UDim2.new(0.5, 0, 1, -12)
-	respec.Size = UDim2.new(1, -24, 0, 40)
-	respec.Font = Theme.Font.Bold
-	respec.TextSize = 14
-	respec.TextColor3 = Color3.fromRGB(20, 20, 20)
-	respec.BackgroundColor3 = Theme.Colors.Neutral
-	respec.Parent = panel
-	corner(respec, 8)
 
 	local ranks = {}
 	local lastRanks = nil
 	local points = 0
 	local respecs = 0
-	local armed = false
-	local armToken = 0
+
+	local respec = UIKit.Button(content, {
+		Name = "Respec",
+		Text = "Reset skills",
+		Variant = "Danger",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.new(1, 0, 0, Theme.Button.Height),
+	})
+
+	local function spentRanks(): number
+		local total = 0
+		for _, def in Skills.List do
+			total += ranks[def.Id] or 0
+		end
+		return total
+	end
 
 	local function refresh()
 		pointsLabel.Text = `Skill points: {points}`
-		toggle.Text = points > 0 and `Skills ({points})` or "Skills"
+		toggle.Text = if points > 0 then `Skills ({points})` else "Skills"
 		for _, def in Skills.List do
 			local r = rows[def.Id]
 			local rank = ranks[def.Id] or 0
 			r.name.Text = `{def.Name}  (Rank {rank}/{def.Max})`
+			r.bar.Set(rank, def.Max, "")
 			if rank >= def.Max then
 				r.effect.Text = `Now: {Skills.Text(def, rank)}  (MAX)`
-				r.buy.Text = "MAX"
-				r.buy.BackgroundColor3 = Theme.Colors.Neutral
+				UIKit.UpdateCost(r.buy, 0, points, true)
 			else
 				r.effect.Text = `{Skills.Text(def, rank)}  >>  {Skills.Text(def, rank + 1)}`
-				local cost = Skills.RankCost(rank + 1)
-				if points >= cost then
-					r.buy.Text = `Learn\n{cost} pt`
-					r.buy.BackgroundColor3 = Theme.Colors.Good
-				else
-					r.buy.Text = `Need\n{cost} pt`
-					r.buy.BackgroundColor3 = Theme.Colors.Bad
-				end
+				UIKit.UpdateCost(r.buy, Skills.RankCost(rank + 1), points, false)
 			end
 		end
-		if armed then
-			respec.Text = "Tap again to confirm reset"
-		elseif respecs == 0 then
+		if respecs == 0 then
 			respec.Text = "Reset skills (free once)"
 		else
 			respec.Text = `Reset skills ({Skills.RespecGems} gems)`
+		end
+		if spentRanks() == 0 then
+			UIKit.SetEnabled(respec, false, "No skills learned yet")
+		else
+			UIKit.SetEnabled(respec, true)
 		end
 	end
 
@@ -207,8 +161,8 @@ function SkillUI.Init()
 		if not r then
 			return
 		end
-		r.row.BackgroundColor3 = Theme.Colors.Good
-		TweenService:Create(r.row, TweenInfo.new(0.6), { BackgroundColor3 = Theme.Colors.PanelAlt }):Play()
+		r.card.BackgroundColor3 = Theme.Colors.Success
+		UIKit.Tween(r.card, { BackgroundColor3 = Theme.Colors.SurfaceAlt }, 0.6)
 	end
 
 	stateRemote.OnClientEvent:Connect(function(state)
@@ -229,24 +183,21 @@ function SkillUI.Init()
 		refresh()
 	end)
 
+	-- Reset: purana "tap again" ki jagah Confirm popup
 	respec.Activated:Connect(function()
-		if not armed then
-			armed = true
-			armToken += 1
-			local token = armToken
-			refresh()
-			task.delay(3, function()
-				if armToken == token then
-					armed = false
-					refresh()
-				end
-			end)
+		if respec:GetAttribute("Disabled") == true then
 			return
 		end
-		armed = false
-		armToken += 1
-		respecRemote:FireServer()
-		refresh()
+		local cost = if respecs == 0 then "It is free this time." else `It costs {Skills.RespecGems} gems.`
+		UIKit.Confirm({
+			Title = "Reset skills?",
+			Body = `All skill ranks go back to points so you can spend them again. {cost}`,
+			ConfirmText = "Reset",
+			Variant = "Danger",
+			OnConfirm = function()
+				respecRemote:FireServer()
+			end,
+		})
 	end)
 
 	toggle.Activated:Connect(function()
@@ -254,9 +205,6 @@ function SkillUI.Init()
 		if panel.Visible then
 			requestRemote:FireServer()
 		end
-	end)
-	close.Activated:Connect(function()
-		panel.Visible = false
 	end)
 
 	refresh()

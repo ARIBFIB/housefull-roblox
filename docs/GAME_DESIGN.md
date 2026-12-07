@@ -88,4 +88,7 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 35 | change5.ps1 | Quests v2 (Module 41): weekly quests (3, UTC week, +10 gems bonus), 11 story missions, gear Upgrade / Evolve missions, Milestone Reveal banner, Missions button |
 | 36 | change6.ps1 | More menu (change6): 8 main buttons stay in the bar, the rest move into a "More" popup grid (phone friendly) |
 | 37 | change7.ps1 | UI Design System (Module 45): Theme tokens, UIKit components (buttons with 8 variants, disabled / loading / flash, cards, panels, progress bars, toggles, tooltips, confirm modal), global button polish (border, hover, press, sounds, disabled reasons), docs/UI_DESIGN_SYSTEM.md |
-| 38 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 38 | change8.ps1 | UI Design System v2 (Module 46): Input, Slider, Dropdown, Tabs, ItemCard, Locked states, CostButton, Alert, Toast styles (success / warning / error / info), touch + responsive fixes, Upgrades and Settings screens on UIKit |
+| 39 | change9.ps1 | Shop + Skills on UIKit (Module 47): Shop tabs (All / Coins / Gems / Event), affordability + event lock on Buy, Skills rank bars, Confirm popup for reset |
+| 40 | change10.ps1 | Missions + Facilities on UIKit (Module 48): Story / Weekly tabs with claim badge, Facilities stored bars, Build / Upgrade / Locked / Need states with reasons |
+| 41 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |

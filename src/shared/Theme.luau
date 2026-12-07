@@ -79,4 +79,14 @@ Theme.Rarity = {
 	Unique = Color3.fromRGB(80, 235, 235),
 }
 
+-- change8: design system v2 tokens (purane keys waise hi)
+Theme.Colors.Info = Theme.Colors.Primary
+Theme.Colors.Background = Color3.fromRGB(18, 19, 26)
+Theme.Colors.Overlay = Color3.fromRGB(0, 0, 0) -- modal ke peeche (transparency 0.45)
+Theme.Colors.Focus = Theme.Colors.Primary
+Theme.Icon = { Sm = 16, Md = 24, Lg = 32 }
+Theme.PanelSize = { Small = Vector2.new(340, 300), Medium = Vector2.new(420, 500), Large = Vector2.new(520, 560) }
+Theme.Breakpoint = { Compact = 700 } -- is se kam chowdai = phone
+Theme.Anim.Toast = 3 -- toast kitni der dikhe (seconds)
+
 return Theme

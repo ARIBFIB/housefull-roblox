@@ -1,12 +1,13 @@
 --!nonstrict
--- SettingsUI (change20): sound / music on-off. Session-only (save nahi hota).
--- Sound state Player attributes me rehti hai: "SfxOff", "MusicOff".
+-- SettingsUI (change8): sound / music on-off, ab UIKit Toggle + Slider se. Session-only (save nahi hota).
+-- Sound state Player attributes me: "SfxOff", "MusicOff" (on/off, SettingsSync save karta hai), "SfxVolume" (0..1, sirf is session ke liye).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local UIKit = require(script.Parent.UIKit)
 
 local SettingsUI = {}
 
@@ -14,24 +15,8 @@ local SettingsUI = {}
 local MUSIC_ID = ""
 local MUSIC_VOLUME = 0.25
 
-local function corner(inst, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 8)
-	c.Parent = inst
-end
-
-local function label(parent, text, size, color, font)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.Font = font or Theme.Font.Bold
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextWrapped = true
-	l.Parent = parent
-	return l
-end
+local ROW_HEIGHT = 48
+local GAP = Theme.Space.S
 
 function SettingsUI.Init()
 	local player = Players.LocalPlayer
@@ -42,96 +27,81 @@ function SettingsUI.Init()
 	gui.DisplayOrder = 6
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- MenuBar is button ko apni bar me le jayega
-	local toggle = Instance.new("TextButton")
-	toggle.Text = "Settings"
-	toggle.Font = Theme.Font.Bold
-	toggle.TextSize = 14
-	toggle.TextColor3 = Color3.fromRGB(20, 20, 20)
-	toggle.BackgroundColor3 = Theme.Colors.Neutral
-	toggle.Size = UDim2.fromOffset(110, 40)
-	toggle.Parent = gui
-	corner(toggle, 8)
+	-- MenuBar gui ka pehla TextButton apni bar me le jayega
+	local toggle = UIKit.Button(gui, { Name = "SettingsToggle", Text = "Settings", Variant = "Neutral" })
 
-	local panel = Instance.new("Frame")
-	panel.Name = "SettingsPanel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(340, 270)
-	panel.BackgroundColor3 = Theme.Colors.Panel
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, Theme.Radius)
+	local rowCount = if MUSIC_ID ~= "" then 3 else 2
+	local panelHeight = 54 + rowCount * (ROW_HEIGHT + GAP) + 60
+	local panel, content = UIKit.Panel(gui, {
+		Name = "SettingsPanel",
+		Title = "Settings",
+		Size = UDim2.fromOffset(340, panelHeight),
+	})
 
-	local title = label(panel, "Settings", 22, Theme.Colors.Text, Theme.Font.Black)
-	title.Position = UDim2.fromOffset(16, 10)
-	title.Size = UDim2.new(1, -70, 0, 30)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, GAP)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = content
 
-	local close = Instance.new("TextButton")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 12)
-	close.Size = UDim2.fromOffset(32, 32)
-	close.Text = "X"
-	close.Font = Theme.Font.Bold
-	close.TextSize = 16
-	close.TextColor3 = Color3.fromRGB(20, 20, 20)
-	close.BackgroundColor3 = Theme.Colors.Bad
-	close.Parent = panel
-	corner(close, 8)
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
+	end
 
-	-- ON/OFF rows
-	local function makeRow(y, text, attribute)
-		local row = Instance.new("Frame")
-		row.Position = UDim2.fromOffset(12, y)
-		row.Size = UDim2.new(1, -24, 0, 48)
-		row.BackgroundColor3 = Theme.Colors.PanelAlt
-		row.Parent = panel
-		corner(row, 8)
-
-		local name = label(row, text, 16, Theme.Colors.Text)
+	-- ON/OFF row: Toggle on = chalu. Attribute "...Off" ka ulta.
+	local function makeToggleRow(text, attribute)
+		local card = UIKit.Card(content, { Name = "Row_" .. attribute, Height = ROW_HEIGHT, LayoutOrder = nextOrder() })
+		local name = UIKit.Text(card, text, "Item")
 		name.Position = UDim2.fromOffset(12, 0)
-		name.Size = UDim2.new(0.55, 0, 1, 0)
+		name.Size = UDim2.new(1, -80, 1, 0)
 
-		local button = Instance.new("TextButton")
-		button.AnchorPoint = Vector2.new(1, 0.5)
-		button.Position = UDim2.new(1, -10, 0.5, 0)
-		button.Size = UDim2.fromOffset(84, 32)
-		button.Font = Theme.Font.Bold
-		button.TextSize = 15
-		button.TextColor3 = Color3.fromRGB(20, 20, 20)
-		button.Parent = row
-		corner(button, 8)
+		local sw = UIKit.Toggle(card, player:GetAttribute(attribute) ~= true, function(on)
+			player:SetAttribute(attribute, not on)
+		end)
+		sw.Button.AnchorPoint = Vector2.new(1, 0.5)
+		sw.Button.Position = UDim2.new(1, -12, 0.5, 0)
 
-		local function refresh()
-			local off = player:GetAttribute(attribute) == true
-			button.Text = if off then "OFF" else "ON"
-			button.BackgroundColor3 = if off then Theme.Colors.Bad else Theme.Colors.Good
-		end
-		refresh()
-		player:GetAttributeChangedSignal(attribute):Connect(refresh)
-		button.Activated:Connect(function()
-			player:SetAttribute(attribute, player:GetAttribute(attribute) ~= true)
-			refresh()
+		-- Server se saved value baad me aaye to switch bhi badal jaye (silent: dubara save nahi)
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			sw.Set(player:GetAttribute(attribute) ~= true, true)
 		end)
 	end
 
-	local y = 56
-	makeRow(y, "Sound effects", "SfxOff")
-	y += 56
+	makeToggleRow("Sound effects", "SfxOff")
 	if MUSIC_ID ~= "" then
-		makeRow(y, "Music", "MusicOff")
-		y += 56
+		makeToggleRow("Music", "MusicOff")
 	end
 
-	local info = label(
-		panel,
-		"Daily Reward aur Quests har din 5:00 AM Pakistan time par naye hote hain.",
-		13,
-		Theme.Colors.Muted,
-		Theme.Font.Regular
-	)
-	info.Position = UDim2.fromOffset(16, y + 4)
-	info.Size = UDim2.new(1, -32, 0, 40)
+	-- Volume slider (touch par bhi chalta hai)
+	local volumeCard = UIKit.Card(content, { Name = "Row_Volume", Height = ROW_HEIGHT, LayoutOrder = nextOrder() })
+	local volumeName = UIKit.Text(volumeCard, "Volume", "Item")
+	volumeName.Position = UDim2.fromOffset(12, 0)
+	volumeName.Size = UDim2.new(0, 70, 1, 0)
+	local startVolume = player:GetAttribute("SfxVolume")
+	if type(startVolume) ~= "number" then
+		startVolume = 1
+	end
+	local slider = UIKit.Slider(volumeCard, {
+		Min = 0,
+		Max = 100,
+		Step = 5,
+		Value = math.floor(startVolume * 100 + 0.5),
+		Format = function(v)
+			return `{v}%`
+		end,
+		OnChanged = function(v)
+			player:SetAttribute("SfxVolume", v / 100)
+		end,
+	})
+	slider.Frame.Position = UDim2.fromOffset(86, 0)
+	slider.Frame.Size = UDim2.new(1, -98, 1, 0)
+
+	local info = UIKit.Text(content, "Daily Reward aur Quests har din 5:00 AM Pakistan time par naye hote hain.", "Desc", Theme.Colors.Muted)
+	info.LayoutOrder = nextOrder()
+	info.TextWrapped = true
+	info.TextTruncate = Enum.TextTruncate.None
+	info.Size = UDim2.new(1, 0, 0, 40)
 
 	-- Music
 	if MUSIC_ID ~= "" then
@@ -153,9 +123,6 @@ function SettingsUI.Init()
 
 	toggle.Activated:Connect(function()
 		panel.Visible = not panel.Visible
-	end)
-	close.Activated:Connect(function()
-		panel.Visible = false
 	end)
 end
 

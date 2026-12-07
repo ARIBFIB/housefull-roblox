@@ -50,5 +50,34 @@ local claim = UIKit.Button(card, { Text = "Claim", Variant = "Success", OnClick 
 UIKit.SetEnabled(claim, false, "Reach level 5 first")
 ```
 
+## Naye components (change8)
+```lua
+-- Input: focus / error / success border + note neeche
+local input = UIKit.Input(content, { Placeholder = "Name", MaxLength = 16, Validate = function(t) return #t >= 3, "Kam se kam 3 letters" end, OnSubmit = function(t) end })
+-- Slider (touch friendly), Dropdown (animated), Tabs (badge dot)
+local s = UIKit.Slider(content, { Min = 0, Max = 100, Step = 5, Value = 50, Format = function(v) return v .. "%" end, OnChanged = function(v) end })
+local d = UIKit.Dropdown(content, { Options = { "Newest", "Rarity", "Level" }, OnChanged = function(o) end })
+local tabs = UIKit.Tabs(content, { Tabs = { { Id = "all", Text = "All" }, { Id = "new", Text = "New", Badge = true } }, OnChanged = function(id) end })
+-- Item card (inventory / gear): rarity border, level, Equipped, lock
+UIKit.ItemCard(content, { ItemName = "Golden Pan", Rarity = "Epic", Level = 3, MaxLevel = 10, Stats = "+12% coins", Equipped = true, OnClick = function() end })
+-- Locked + cost
+UIKit.SetLocked(card, "Reach level 5")              -- card par lock overlay + requirement
+UIKit.SetLocked(button, "Reach level 5")            -- button "Locked" + click par wajah
+UIKit.SetLocked(card, nil)                          -- unlock
+local buy = UIKit.CostButton(card, { Label = "Buy", Variant = "Upgrade", OnClick = function() end })
+UIKit.UpdateCost(buy, cost, coins, isMax)           -- "Need 120 more coins (you have 380)" khud banta hai
+-- Toast styles
+Toast.Success("Claimed!"); Toast.Warning("Almost full"); Toast.Error("Not enough coins"); Toast.Info("New event")
+UIKit.Alert({ Title = "Saved", Body = "Done." })
+```
+
+## Responsive
+- `UIKit.Panel` ab khud `UIKit.Fit` lagata hai (phone / tablet par UIScale 0.5 - 1). Alag panel ke liye `UIKit.Fit(panel, width, height)`.
+- Touch device par har UIKit button kam se kam 44x44 hota hai (`TouchMin`).
+- Tooltip: PC par hover, phone par long-press (0.4s). Screen ke andar clamp.
+
+## Shadows
+Roblox me asli drop shadow nahi hoti aur child parent ke peeche nahi ja sakta. Isliye depth ke liye halka gradient (UIKit.AddDepth), border (UIStroke), modal ke peeche dim overlay, aur press par scale (UIPolish) use hote hain.
+
 ## Agla (screens ko ek-ek karke UIKit par lana)
-Skills, Missions, Gear, Bank, Shop, Store, Settings, Upgrades, Facilities. Har module me ek-do screens, taake risk kam rahe.
+Ho chuke: Upgrades, Settings, Shop, Skills, Missions, Facilities. Baaki: Gear, Bank, Store. Har module me ek-do screens, taake risk kam rahe.

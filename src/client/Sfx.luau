@@ -23,6 +23,11 @@ local SOUNDS = {
 	Unlock = { id = CLICK, volume = 0.5, pitch = 1.9 },
 	Fail = { id = CLICK, volume = 0.35, pitch = 0.75 },
 	Disabled = { id = CLICK, volume = 0.22, pitch = 0.6 },
+	-- change8
+	Toggle = { id = CLICK, volume = 0.3, pitch = 1.35 },
+	Tab = { id = CLICK, volume = 0.3, pitch = 1.15 },
+	Open = { id = CLICK, volume = 0.25, pitch = 1.4 },
+	Close = { id = CLICK, volume = 0.25, pitch = 0.9 },
 }
 
 -- pitchBoost: 0 = normal, 0.1 = 10% tez/unchi
@@ -36,7 +41,8 @@ function Sfx.Play(name: string, pitchBoost: number?)
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = def.id
-	sound.Volume = def.volume
+	local userVolume = Players.LocalPlayer:GetAttribute("SfxVolume") -- Settings slider (0..1)
+	sound.Volume = def.volume * (if type(userVolume) == "number" then userVolume else 1)
 	sound.PlaybackSpeed = def.pitch * (1 + (pitchBoost or 0))
 	sound.Parent = SoundService
 	sound:Play()

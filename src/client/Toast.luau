@@ -55,17 +55,21 @@ local function remove(item)
 	end
 end
 
-function Toast.Show(text: string)
+-- kind: "success" | "warning" | "error" | "info" (nahi diya to text se andaza lagta hai: purana tareeka)
+function Toast.Show(text: string, forced: string?)
 	if not container then
 		return
 	end
-	local kind = classify(text)
-	local color = if kind == "bad" then Theme.Colors.Bad elseif kind == "good" then Theme.Colors.Good else Theme.Colors.Accent
+	local kind = if forced == "success" then "good" elseif forced == "error" then "bad" elseif forced == "warning" then "warn" elseif forced == "info" then "info" else classify(text)
+	local color = if kind == "bad" then Theme.Colors.Error elseif kind == "good" then Theme.Colors.Success elseif kind == "warn" then Theme.Colors.Warning else Theme.Colors.Info
+	local icon = if kind == "bad" then "x" elseif kind == "good" then "+" elseif kind == "warn" then "!" else "i"
 
 	if kind == "bad" then
 		Sfx.Play("Error")
 	elseif kind == "good" then
 		Sfx.Play("Reward")
+	elseif kind == "warn" then
+		Sfx.Play("Disabled")
 	end
 
 	local item = Instance.new("CanvasGroup")
@@ -84,6 +88,23 @@ function Toast.Show(text: string)
 	bar.BorderSizePixel = 0
 	bar.Parent = item
 
+	local badge = Instance.new("TextLabel") -- icon: gol rang ka nishan
+	badge.Name = "Icon"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, 14, 0.5, 0)
+	badge.Size = UDim2.fromOffset(22, 22)
+	badge.BackgroundColor3 = color
+	badge.Text = icon
+	badge.Font = Theme.Font.Black
+	badge.TextSize = 14
+	badge.TextColor3 = Theme.Colors.OnBright
+	badge.Parent = item
+	corner(badge, Theme.Radii.Pill)
+
+	local pop = Instance.new("UIScale") -- slide / pop-in
+	pop.Scale = 0.9
+	pop.Parent = item
+
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.new(1, 0, 0, 0)
@@ -97,7 +118,7 @@ function Toast.Show(text: string)
 	label.Parent = item
 
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 18)
+	padding.PaddingLeft = UDim.new(0, 44)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.PaddingTop = UDim.new(0, 9)
 	padding.PaddingBottom = UDim.new(0, 9)
@@ -109,11 +130,26 @@ function Toast.Show(text: string)
 	end
 
 	TweenService:Create(item, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
+	TweenService:Create(pop, TweenInfo.new(Theme.Anim.Normal, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	task.delay(SHOW_SECONDS, function()
 		if table.find(active, item) then
 			remove(item)
 		end
 	end)
+end
+
+-- change8: seedhe style ke saath
+function Toast.Success(text: string)
+	Toast.Show(text, "success")
+end
+function Toast.Warning(text: string)
+	Toast.Show(text, "warning")
+end
+function Toast.Error(text: string)
+	Toast.Show(text, "error")
+end
+function Toast.Info(text: string)
+	Toast.Show(text, "info")
 end
 
 function Toast.Init()

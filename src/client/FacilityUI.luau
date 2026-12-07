@@ -1,24 +1,19 @@
 --!nonstrict
--- FacilityUI (change26): "Facilities" panel. Numbers server se; client sirf dikhata hai.
+-- FacilityUI (change10): "Facilities" panel, ab UIKit design system se. Numbers server se; client sirf dikhata hai.
+-- Collect All = Success. Har facility: stored bar (bhar jaye to hara), Build / Upgrade (kharcha + wajah), Locked (kis house se khulta hai).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Facilities = require(ReplicatedStorage.Shared.Facilities)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local UIKit = require(script.Parent.UIKit)
 
 local FacilityUI = {}
 
-local DARK = Color3.fromRGB(20, 20, 20)
 local ROW_HEIGHT = 112
-
-local function corner(inst, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 8)
-	c.Parent = inst
-end
+local GAP = Theme.Space.S
 
 local function fmt(n: number): string
 	local s = tostring(math.floor(n or 0))
@@ -31,26 +26,6 @@ local function rate(n: number): string
 		return fmt(n)
 	end
 	return string.format("%.1f", n)
-end
-
-local function label(parent, text, size, color, font)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.Font = font or Theme.Font.Bold
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = parent
-	return l
-end
-
-local function setEnabled(btn, enabled: boolean, color: Color3)
-	btn.Active = enabled
-	btn.AutoButtonColor = false
-	btn.BackgroundColor3 = enabled and color or Theme.Colors.Neutral
-	btn.TextTransparency = enabled and 0 or 0.45
 end
 
 function FacilityUI.Init()
@@ -66,111 +41,106 @@ function FacilityUI.Init()
 	gui.DisplayOrder = 6
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- MenuBar is button ko apni bar me le jayega
-	local toggle = Instance.new("TextButton")
-	toggle.Text = "Facilities"
-	toggle.Font = Theme.Font.Bold
-	toggle.TextSize = 14
-	toggle.TextColor3 = DARK
-	toggle.BackgroundColor3 = Color3.fromRGB(255, 170, 110)
-	toggle.Size = UDim2.fromOffset(110, 40)
-	toggle.Parent = gui
-	corner(toggle, 8)
+	-- MenuBar gui ka pehla TextButton apni bar me le jayega
+	local toggle = UIKit.Button(gui, { Name = "FacilitiesToggle", Text = "Facilities", Variant = "Primary" })
 
-	local panelHeight = 118 + #Facilities.List * (ROW_HEIGHT + 8)
-	local panel = Instance.new("Frame")
-	panel.Name = "FacilityPanel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(440, panelHeight)
-	panel.BackgroundColor3 = Theme.Colors.Panel
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, Theme.Radius)
+	-- Panel ki unchai screen ke hisaab se: lambi list scroll hoti hai
+	local panelHeight = math.min(560, 118 + #Facilities.List * (ROW_HEIGHT + GAP))
+	local panel, content = UIKit.Panel(gui, {
+		Name = "FacilityPanel",
+		Title = "Facilities",
+		Size = UDim2.fromOffset(440, panelHeight),
+	})
 
-	local title = label(panel, "Facilities", 22, Theme.Colors.Text, Theme.Font.Black)
-	title.Position = UDim2.fromOffset(16, 10)
-	title.Size = UDim2.new(0.5, 0, 0, 30)
-
-	local coinsLabel = label(panel, "Coins: 0", 16, Theme.Colors.Accent)
+	local coinsLabel = UIKit.Text(panel, "Coins: 0", "Currency", Theme.Colors.Accent)
+	coinsLabel.AnchorPoint = Vector2.new(1, 0)
+	coinsLabel.Position = UDim2.new(1, -52, 0, 14)
+	coinsLabel.Size = UDim2.fromOffset(150, 24)
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	coinsLabel.Position = UDim2.new(1, -60, 0, 14)
-	coinsLabel.Size = UDim2.new(0.4, 0, 0, 24)
 
-	local close = Instance.new("TextButton")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 12)
-	close.Size = UDim2.fromOffset(32, 32)
-	close.Text = "X"
-	close.Font = Theme.Font.Bold
-	close.TextSize = 16
-	close.TextColor3 = DARK
-	close.BackgroundColor3 = Theme.Colors.Bad
-	close.Parent = panel
-	corner(close, 8)
+	local busyUntil = 0
+	local collectBtn = UIKit.Button(content, {
+		Name = "CollectAll",
+		Text = "Collect All",
+		Variant = "Success",
+		Size = UDim2.new(1, 0, 0, 44),
+		OnClick = function()
+			if os.clock() < busyUntil then
+				return
+			end
+			busyUntil = os.clock() + 0.4
+			actionRemote:FireServer("Collect")
+		end,
+	})
+	local collectKey = ""
 
-	local collectBtn = Instance.new("TextButton")
-	collectBtn.Position = UDim2.fromOffset(12, 54)
-	collectBtn.Size = UDim2.new(1, -24, 0, 44)
-	collectBtn.Font = Theme.Font.Bold
-	collectBtn.TextSize = 16
-	collectBtn.TextColor3 = DARK
-	collectBtn.Text = "Collect All"
-	collectBtn.Parent = panel
-	corner(collectBtn, 8)
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Position = UDim2.fromOffset(0, 44 + GAP)
+	list.Size = UDim2.new(1, 0, 1, -(44 + GAP))
+	list.ScrollBarThickness = 6
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.Parent = content
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, GAP)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
 
 	local rows = {}
 	for i, def in Facilities.List do
-		local row = Instance.new("Frame")
-		row.Position = UDim2.fromOffset(12, 106 + (i - 1) * (ROW_HEIGHT + 8))
-		row.Size = UDim2.new(1, -24, 0, ROW_HEIGHT)
-		row.BackgroundColor3 = Theme.Colors.PanelAlt
-		row.Parent = panel
-		corner(row, 10)
+		local card = UIKit.Card(list, { Name = "Row_" .. def.Id, Height = ROW_HEIGHT, LayoutOrder = i })
 
-		local name = label(row, def.Name, 17, Theme.Colors.Text)
+		local name = UIKit.Text(card, def.Name, "Item")
 		name.Position = UDim2.fromOffset(12, 6)
 		name.Size = UDim2.new(1, -118, 0, 22)
 
-		local desc = label(row, def.Desc, 12, Theme.Colors.Muted, Theme.Font.Regular)
+		local desc = UIKit.Text(card, def.Desc, "Desc", Theme.Colors.Muted)
 		desc.Position = UDim2.fromOffset(12, 28)
 		desc.Size = UDim2.new(1, -118, 0, 16)
 
-		local making = label(row, "", 13, Theme.Colors.Good)
+		local making = UIKit.Text(card, "", "Sub", Theme.Colors.Success)
 		making.Position = UDim2.fromOffset(12, 46)
 		making.Size = UDim2.new(1, -118, 0, 18)
 
-		local note = label(row, "", 12, Theme.Colors.Muted, Theme.Font.Regular)
+		local note = UIKit.Text(card, "", "Desc", Theme.Colors.Muted)
 		note.Position = UDim2.fromOffset(12, 64)
 		note.Size = UDim2.new(1, -118, 0, 16)
 
-		local barBack = Instance.new("Frame")
-		barBack.Position = UDim2.fromOffset(12, 92)
-		barBack.Size = UDim2.new(1, -124, 0, 8)
-		barBack.BackgroundColor3 = Theme.Colors.Panel
-		barBack.Parent = row
-		corner(barBack, 4)
+		local bar = UIKit.ProgressBar(card, { Height = 8 })
+		bar.Frame.Position = UDim2.fromOffset(12, 92)
+		bar.Frame.Size = UDim2.new(1, -124, 0, 8)
 
-		local barFill = Instance.new("Frame")
-		barFill.Size = UDim2.fromScale(0, 1)
-		barFill.BackgroundColor3 = Theme.Colors.Accent
-		barFill.Parent = barBack
-		corner(barFill, 4)
+		local buy = UIKit.Button(card, {
+			Name = "Buy",
+			Text = "Build",
+			Variant = "Upgrade",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.fromOffset(92, 64),
+			OnClick = function()
+				actionRemote:FireServer("Upgrade", def.Id)
+			end,
+		})
 
-		local buy = Instance.new("TextButton")
-		buy.AnchorPoint = Vector2.new(1, 0.5)
-		buy.Position = UDim2.new(1, -10, 0.5, 0)
-		buy.Size = UDim2.fromOffset(92, 64)
-		buy.Font = Theme.Font.Bold
-		buy.TextSize = 14
-		buy.TextColor3 = DARK
-		buy.Parent = row
-		corner(buy, 8)
-		buy.Activated:Connect(function()
-			actionRemote:FireServer("Upgrade", def.Id)
-		end)
+		rows[def.Id] = { card = card, name = name, making = making, note = note, bar = bar, buy = buy, key = "" }
+	end
 
-		rows[def.Id] = { row = row, name = name, making = making, note = note, barFill = barFill, buy = buy }
+	-- Buy button: UIKit ko sirf halat badalne par chhuo (render har second chalta hai, warna tween baar baar chalta)
+	local function setBuy(r, key: string, text: string, enabled: boolean, reason: string?, locked: boolean?)
+		if r.key == key then
+			return
+		end
+		r.key = key
+		if locked then
+			UIKit.SetLocked(r.buy, reason)
+			return
+		end
+		UIKit.SetLocked(r.buy, nil)
+		r.buy.Text = text
+		UIKit.SetEnabled(r.buy, enabled, reason)
 	end
 
 	local state = nil
@@ -209,57 +179,54 @@ function FacilityUI.Init()
 				if item.Level > 0 then
 					r.name.Text = `{def.Name}: {lv.Name}  ({item.Level}/{Facilities.MaxLevel})`
 					r.making.Text = `Makes +{rate(item.Rate * mult)} coins/s`
+					r.note.Text = `Stored {fmt(stored * mult)} / {fmt(item.Cap * mult)}`
+					if nextLv then
+						r.note.Text = `{r.note.Text}   Next: {nextLv.Name}`
+					end
 				else
 					r.name.Text = `{def.Name}  (not built)`
 					r.making.Text = "Build it to start making coins."
+					if item.Locked then
+						r.note.Text = `Needs a {Progression.LevelDef(def.UnlockHouse).Name} first.`
+					elseif nextLv then
+						r.note.Text = `First: {nextLv.Name} (+{rate(nextLv.Rate * mult)}/s)`
+					end
 				end
 
-				if item.Level > 0 then
-					r.note.Text = `Stored {fmt(stored * mult)} / {fmt(item.Cap * mult)}`
-				elseif item.Locked then
-					r.note.Text = `Needs a {Progression.LevelDef(def.UnlockHouse).Name} first.`
-				elseif nextLv then
-					r.note.Text = `First: {nextLv.Name} (+{rate(nextLv.Rate * mult)}/s)`
-				end
-
-				local fill = item.Cap > 0 and math.clamp(stored / item.Cap, 0, 1) or 0
-				TweenService:Create(r.barFill, TweenInfo.new(0.5), { Size = UDim2.fromScale(fill, 1) }):Play()
+				r.bar.Set(if item.Cap > 0 then stored else 0, math.max(1, item.Cap), "")
 
 				if not nextLv then
-					r.buy.Text = "MAX"
-					setEnabled(r.buy, false, Theme.Colors.Neutral)
+					setBuy(r, "max", "MAX", false, "Already at max level")
 				elseif item.Level == 0 and item.Locked then
-					r.buy.Text = "Locked"
-					setEnabled(r.buy, false, Theme.Colors.Good)
+					local house = Progression.LevelDef(def.UnlockHouse).Name
+					setBuy(r, "locked", "Locked", false, `Needs a {house} first`, true)
 				elseif coins >= nextLv.Cost then
-					r.buy.Text = `{item.Level == 0 and "Build" or "Upgrade"}\n{fmt(nextLv.Cost)}`
-					setEnabled(r.buy, true, Theme.Colors.Good)
+					local verb = if item.Level == 0 then "Build" else "Upgrade"
+					setBuy(r, "ok" .. verb .. nextLv.Cost, `{verb}\n{fmt(nextLv.Cost)}`, true, nil)
 				else
-					r.buy.Text = `Need\n{fmt(nextLv.Cost)}`
-					setEnabled(r.buy, false, Theme.Colors.Bad)
-				end
-
-				if item.Level > 0 and nextLv then
-					r.note.Text = `{r.note.Text}   Next: {nextLv.Name}`
+					setBuy(r, "need" .. nextLv.Cost .. coins, `Need\n{fmt(nextLv.Cost)}`, false, `Need {fmt(nextLv.Cost - coins)} more coins (you have {fmt(coins)})`)
 				end
 			end
 		end
 
 		local shown = math.floor(totalStored * mult)
+		local key = if shown >= 1 then "ready" else "empty"
 		if shown >= 1 then
 			collectBtn.Text = `Collect All  (about {fmt(shown)} coins)`
-			setEnabled(collectBtn, true, Theme.Colors.Good)
 		else
 			collectBtn.Text = "Nothing to collect yet"
-			setEnabled(collectBtn, false, Theme.Colors.Good)
+		end
+		if key ~= collectKey then
+			collectKey = key
+			UIKit.SetEnabled(collectBtn, shown >= 1, "Nothing stored yet - your buildings are still making coins")
 		end
 	end
 
 	local function flash(id)
 		local r = rows[id]
 		if r then
-			r.row.BackgroundColor3 = Theme.Colors.Good
-			TweenService:Create(r.row, TweenInfo.new(0.6), { BackgroundColor3 = Theme.Colors.PanelAlt }):Play()
+			r.card.BackgroundColor3 = Theme.Colors.Success
+			UIKit.Tween(r.card, { BackgroundColor3 = Theme.Colors.SurfaceAlt }, 0.6)
 		end
 	end
 
@@ -279,15 +246,6 @@ function FacilityUI.Init()
 		end
 		lastLevels = levels
 		render()
-	end)
-
-	local busyUntil = 0
-	collectBtn.Activated:Connect(function()
-		if os.clock() < busyUntil then
-			return
-		end
-		busyUntil = os.clock() + 0.4
-		actionRemote:FireServer("Collect")
 	end)
 
 	task.spawn(function()
@@ -312,9 +270,6 @@ function FacilityUI.Init()
 		if panel.Visible then
 			requestRemote:FireServer()
 		end
-	end)
-	close.Activated:Connect(function()
-		panel.Visible = false
 	end)
 
 	render()
