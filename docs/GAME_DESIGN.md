@@ -91,4 +91,7 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 38 | change8.ps1 | UI Design System v2 (Module 46): Input, Slider, Dropdown, Tabs, ItemCard, Locked states, CostButton, Alert, Toast styles (success / warning / error / info), touch + responsive fixes, Upgrades and Settings screens on UIKit |
 | 39 | change9.ps1 | Shop + Skills on UIKit (Module 47): Shop tabs (All / Coins / Gems / Event), affordability + event lock on Buy, Skills rank bars, Confirm popup for reset |
 | 40 | change10.ps1 | Missions + Facilities on UIKit (Module 48): Story / Weekly tabs with claim badge, Facilities stored bars, Build / Upgrade / Locked / Need states with reasons |
-| 41 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 41 | change11.ps1 | Content Pack 1 (Module 49): +39 furniture (31 coins, 8 gems), +12 pets, +3 eggs (Meadow, Mystic, Cosmic), +17 trophies, pet limit 60 |
+| 42 | change12.ps1 | Jobs Pack (Module 50): 8 new jobs (Fishing, Cooking, Window Washing, Postal, Pet Walking, Taxi, Photo, Treasure), 20 job levels |
+| 43 | change13.ps1 | World Region 2 (Module 51): Beach Cove, Snow Peak, Neon District (second zone row, Z = 330), 7 working buildings, 3 NPCs, 12 stars, data-driven World.Props, new roads |
+| 44 | - | Ideas: seasonal pass (needs your Robux product IDs), gifting (safety review first) |

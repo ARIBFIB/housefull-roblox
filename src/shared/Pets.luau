@@ -5,7 +5,7 @@
 
 local Pets = {}
 
-Pets.MaxOwned = 40
+Pets.MaxOwned = 60
 
 Pets.Rarities = {
 	Common = { Color = Color3.fromRGB(190, 195, 205), Size = 1.5 },
@@ -53,7 +53,63 @@ Pets.Eggs = {
 	},
 }
 
-Pets.EggOrder = { "Basic", "Golden" }
+-- change11 (Module 49): Content Pack 1 - naye pets + 3 naye eggs (odds UI me publish hoti hain). Fusion targets Defs se khud banti hain.
+Pets.Defs.duckling = { Name = "Duckling", Rarity = "Common", Bonus = 0.05, Color = Color3.fromRGB(255, 225, 90) }
+Pets.Defs.hamster = { Name = "Hamster", Rarity = "Common", Bonus = 0.05, Color = Color3.fromRGB(225, 180, 130) }
+Pets.Defs.turtle = { Name = "Turtle", Rarity = "Common", Bonus = 0.06, Color = Color3.fromRGB(110, 180, 110) }
+Pets.Defs.owl = { Name = "Owl", Rarity = "Uncommon", Bonus = 0.09, Color = Color3.fromRGB(150, 115, 85) }
+Pets.Defs.penguin = { Name = "Penguin", Rarity = "Uncommon", Bonus = 0.10, Color = Color3.fromRGB(45, 55, 75) }
+Pets.Defs.raccoon = { Name = "Raccoon", Rarity = "Uncommon", Bonus = 0.09, Color = Color3.fromRGB(140, 140, 150) }
+Pets.Defs.wolf = { Name = "Wolf", Rarity = "Rare", Bonus = 0.20, Color = Color3.fromRGB(150, 165, 185) }
+Pets.Defs.tiger = { Name = "Tiger", Rarity = "Rare", Bonus = 0.22, Color = Color3.fromRGB(240, 150, 50) }
+Pets.Defs.unicorn = { Name = "Unicorn", Rarity = "Rare", Bonus = 0.30, Color = Color3.fromRGB(250, 190, 235) }
+Pets.Defs.griffin = { Name = "Griffin", Rarity = "Legendary", Bonus = 0.60, Color = Color3.fromRGB(215, 170, 90) }
+Pets.Defs.kitsune = { Name = "Kitsune", Rarity = "Legendary", Bonus = 0.75, Color = Color3.fromRGB(255, 120, 90) }
+Pets.Defs.galaxycat = { Name = "Galaxy Cat", Rarity = "Legendary", Bonus = 0.90, Color = Color3.fromRGB(130, 90, 230) }
+
+Pets.Eggs.Meadow = {
+	Name = "Meadow Egg",
+	Currency = "Coins",
+	Price = 1500,
+	Odds = {
+		{ Id = "duckling", Weight = 25 },
+		{ Id = "hamster", Weight = 25 },
+		{ Id = "turtle", Weight = 20 },
+		{ Id = "owl", Weight = 10 },
+		{ Id = "penguin", Weight = 8 },
+		{ Id = "raccoon", Weight = 7 },
+		{ Id = "wolf", Weight = 3 },
+		{ Id = "tiger", Weight = 2 },
+	},
+}
+Pets.Eggs.Mystic = {
+	Name = "Mystic Egg",
+	Currency = "Gems",
+	Price = 25,
+	Odds = {
+		{ Id = "wolf", Weight = 22 },
+		{ Id = "tiger", Weight = 22 },
+		{ Id = "unicorn", Weight = 26 },
+		{ Id = "panda", Weight = 10 },
+		{ Id = "dragon", Weight = 10 },
+		{ Id = "griffin", Weight = 6 },
+		{ Id = "kitsune", Weight = 4 },
+	},
+}
+Pets.Eggs.Cosmic = {
+	Name = "Cosmic Egg",
+	Currency = "Gems",
+	Price = 60,
+	Odds = {
+		{ Id = "unicorn", Weight = 30 },
+		{ Id = "dragon", Weight = 25 },
+		{ Id = "griffin", Weight = 20 },
+		{ Id = "phoenix", Weight = 12 },
+		{ Id = "kitsune", Weight = 10 },
+		{ Id = "galaxycat", Weight = 3 },
+	},
+}
+Pets.EggOrder = { "Basic", "Golden", "Meadow", "Mystic", "Cosmic" }
 
 function Pets.TotalWeight(egg): number
 	local total = 0

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local World = require(ReplicatedStorage.Shared.World)
 local UnlockService = require(script.Parent.UnlockService)
+local WorldExpansion = require(script.Parent.WorldExpansion)
 
 local WorldService = {}
 
@@ -304,6 +305,65 @@ local function buildWorkshop(zoneModel: Instance, zone)
 	end
 end
 
+-- change13 (Module 51): data se bante props. World.Props[zone.Id] ki har entry ek T (type) rakhti hai. Naya zone = sirf data, naya code nahi.
+local function buildProps(zoneModel: Instance, zone)
+	local props = World.Props and World.Props[zone.Id]
+	if not props then
+		return
+	end
+	local wood = Color3.fromRGB(110, 80, 55)
+	for _, p in props do
+		local kind = p.T
+		if kind == "box" then
+			local part = box(zoneModel, p.Name or "Prop", p.W, p.H, p.D, p.X, p.Z, p.Color, p.Mat)
+			if p.Raise then
+				part.Position += Vector3.new(0, p.Raise, 0)
+			end
+			if p.Alpha then
+				part.Transparency = p.Alpha
+			end
+			if p.Label then
+				billboard(part, p.Label, p.H / 2 + 3, 180)
+			end
+		elseif kind == "cyl" then
+			local part = vcyl(zoneModel, p.Name or "Prop", p.Dia, p.H, p.X, GY + (p.Y or p.H / 2), p.Z, p.Color, p.Mat)
+			if p.Label then
+				billboard(part, p.Label, p.H / 2 + 3, 180)
+			end
+		elseif kind == "ball" then
+			make(zoneModel, p.Name or "Ball", Vector3.new(p.Dia, p.Dia, p.Dia), Vector3.new(p.X, GY + p.Y, p.Z), p.Color, p.Mat, Enum.PartType.Ball)
+		elseif kind == "palm" then
+			vcyl(zoneModel, "PalmTrunk", 1.2, 10, p.X, GY + 5, p.Z, Color3.fromRGB(140, 105, 70), Enum.Material.Wood)
+			for i = 0, 2 do
+				make(zoneModel, "PalmFrond", Vector3.new(10, 0.4, 2.4), CFrame.new(p.X, GY + 10.4, p.Z) * CFrame.Angles(0, i * math.pi / 3, 0), Color3.fromRGB(60, 160, 80), Enum.Material.Grass)
+			end
+		elseif kind == "pine" then
+			vcyl(zoneModel, "PineTrunk", 1.2, 4, p.X, GY + 2, p.Z, wood, Enum.Material.Wood)
+			local tiers = { { 8, 3, 5 }, { 6, 3, 7.5 }, { 4, 3, 10 } }
+			for _, t in tiers do
+				make(zoneModel, "PineTier", Vector3.new(t[1], t[2], t[1]), CFrame.new(p.X, GY + t[3], p.Z) * CFrame.Angles(0, math.pi / 4, 0), Color3.fromRGB(35, 105, 70), Enum.Material.Grass)
+			end
+			make(zoneModel, "PineSnow", Vector3.new(2.2, 1, 2.2), Vector3.new(p.X, GY + 12, p.Z), Color3.fromRGB(250, 252, 255), Enum.Material.Snow)
+		elseif kind == "lamp" then
+			vcyl(zoneModel, "LampPole", 0.6, 8, p.X, GY + 4, p.Z, Color3.fromRGB(30, 32, 44), Enum.Material.Metal)
+			local bulb = make(zoneModel, "LampBulb", Vector3.new(1.8, 1.8, 1.8), Vector3.new(p.X, GY + 8.6, p.Z), p.Color, Enum.Material.Neon, Enum.PartType.Ball)
+			local light = Instance.new("PointLight")
+			light.Color = p.Color
+			light.Range = 18
+			light.Brightness = 1
+			light.Parent = bulb
+		elseif kind == "building" then
+			local body = box(zoneModel, p.Name or p.Label, p.W, p.H, p.D, p.X, p.Z, p.Color, p.Mat)
+			make(zoneModel, "Roof", Vector3.new(p.W + 2, 1, p.D + 2), Vector3.new(p.X, GY + p.H + 0.5, p.Z), p.Roof, Enum.Material.Slate)
+			make(zoneModel, "Door", Vector3.new(4, 6, 0.4), Vector3.new(p.X, GY + 3, p.Z - p.D / 2 - 0.2), Color3.fromRGB(80, 55, 40), Enum.Material.Wood)
+			billboard(body, p.Label, p.H / 2 + 3.5, 200, Color3.fromRGB(255, 220, 120))
+			if p.Panel then
+				addPrompt(body, p.Action or "Open", p.Label, openPanelFor(p.Feature, p.Panel))
+			end
+		end
+	end
+end
+
 local function buildZone(world: Instance, zone)
 	local model = Instance.new("Model")
 	model.Name = "Zone_" .. zone.Id
@@ -324,7 +384,14 @@ local function buildZone(world: Instance, zone)
 		buildPark(model, zone)
 	elseif zone.Id == "Workshop" then
 		buildWorkshop(model, zone)
+	else
+		-- change11: naye zones WorldExpansion.Builders se (Pet Meadow, Forge Hill ...)
+		local build = WorldExpansion.Builders[zone.Id]
+		if build then
+			build(model, zone, { make = make, box = box, vcyl = vcyl, billboard = billboard, addPrompt = addPrompt, openPanelFor = openPanelFor, tree = tree, stall = stall, GY = GY })
+		end
 	end
+	buildProps(model, zone)
 
 	for _, npc in World.Npcs do
 		if npc.Zone == zone.Id then
@@ -345,7 +412,17 @@ local function buildRoads(world: Instance)
 	strip("MainRoad", Vector3.new(12, 0.3, 98), 0, 79) -- Town (z 30) se cross road tak
 	strip("CrossRoad", Vector3.new(270, 0.3, 10), 0, 128)
 	for _, zone in World.Zones do
-		strip("Connector_" .. zone.Id, Vector3.new(10, 0.3, 14), zone.X, 135)
+		if zone.Z < 250 then
+			strip("Connector_" .. zone.Id, Vector3.new(10, 0.3, 14), zone.X, 135)
+		end
+	end
+	-- change13: doosri row (Z = 330) tak sadak
+	strip("LinkRoad", Vector3.new(10, 0.3, 134), 65, 195)
+	strip("CrossRoad2", Vector3.new(270, 0.3, 10), 0, 262)
+	for _, zone in World.Zones do
+		if zone.Z >= 250 then
+			strip("Connector_" .. zone.Id, Vector3.new(10, 0.3, 16), zone.X, 272)
+		end
 	end
 
 	-- Signpost: Town se aate hue dikhta hai
@@ -360,7 +437,7 @@ local function buildRoads(world: Instance)
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Text = "NEW AREAS\nSunny Market  <--\nLakeside Park  v\nWorkshop Row  -->"
+	label.Text = "NEW AREAS\nSunny Market  <--\nLakeside Park  v\nWorkshop Row  -->\nMore areas: follow the road south"
 	label.Parent = gui
 	post.Name = "SignPostPole"
 end
@@ -460,6 +537,11 @@ local function onAction(player: Player, action, arg)
 				notify(player, `You can't go to {zone.Name} yet. Keep playing to unlock it!`)
 				return
 			end
+			local rec = record(player)
+			if World.FastTravelNeedsVisit and not (rec and rec.Zones[zone.Id]) then
+				notify(player, `Walk to {zone.Name} once to unlock fast travel there.`)
+				return
+			end
 			target = World.ZoneSpawn(zone)
 		end
 	end
@@ -520,6 +602,7 @@ function WorldService.Init(dataService, plotService)
 				if w then
 					local pos = root.Position
 					checkStars(player, w, pos)
+					WorldExpansion.UpdateArea(player, pos)
 					if tick % 2 == 0 then
 						checkZones(player, w, pos)
 					end

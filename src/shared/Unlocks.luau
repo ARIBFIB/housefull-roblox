@@ -26,6 +26,11 @@ Unlocks.List = {
 	{ Id = "Fusion", Name = "Pet Fusion", Desc = "Fuse spare pets into rarer ones.", Gui = "HousefullFusion", Minutes = 20, House = 2 },
 	{ Id = "ZonePark", Name = "Lakeside Park", Desc = "A calm park with a pond and a fountain.", Minutes = 22, House = 2 },
 	{ Id = "ZoneWorkshop", Name = "Workshop Row", Desc = "Machines, crates and a giant gear.", Minutes = 28, House = 3 },
+	{ Id = "ZoneMeadow", Name = "Pet Meadow", Desc = "A green meadow with a pet shop and a fusion pen.", Minutes = 34, House = 3 },
+	{ Id = "ZoneForge", Name = "Forge Hill", Desc = "A rocky hill with a gear store, a skill academy and a great anvil.", Minutes = 40, House = 4 },
+	{ Id = "ZoneBeach", Name = "Beach Cove", Desc = "Sand, sea and a Pet Fusion Hut.", Minutes = 35, House = 3 },
+	{ Id = "ZoneSnow", Name = "Snow Peak", Desc = "Gear Lodge, Skill Cabin and an ice rink.", Minutes = 45, House = 4 },
+	{ Id = "ZoneTech", Name = "Neon District", Desc = "Mission Center, Decor Studio and Titles Hall.", Minutes = 60, House = 5 },
 }
 
 Unlocks.ById = {}
