@@ -32,6 +32,14 @@ Regions.List = {
 		Tier = 2,
 		Zones = { "Beach", "Snow", "Tech" },
 	},
+	{
+		Id = "FarLands",
+		Name = "Far Lands",
+		Blurb = "Desert trade and deep crystal caves.",
+		Accent = Color3.fromRGB(240, 170, 90),
+		Tier = 3,
+		Zones = { "Desert", "Cave" },
+	},
 }
 
 -- Kind = zone ka kaam. Highlights = Map me dikhne wali cheezein.
@@ -42,6 +50,8 @@ Regions.Info = {
 	Beach = { Kind = "Coast", Accent = Color3.fromRGB(90, 200, 230), Highlights = { "Pet Fusion Hut", "Lucky Wheel", "Lighthouse" } },
 	Snow = { Kind = "Gear", Accent = Color3.fromRGB(170, 215, 255), Highlights = { "Gear Lodge", "Skill Cabin", "Ice rink" } },
 	Tech = { Kind = "Missions", Accent = Color3.fromRGB(200, 120, 255), Highlights = { "Mission Center", "Decor Studio", "Titles Hall" } },
+	Desert = { Kind = "Bazaar", Accent = Color3.fromRGB(235, 185, 95), Highlights = { "Pet Market", "Spice crates", "Sun Pyramid" } },
+	Cave = { Kind = "Mining", Accent = Color3.fromRGB(160, 110, 255), Highlights = { "Crystal Forge", "Crystal veins", "Rare gem vein" } },
 }
 
 -- Jo zone kisi region me nahi likha, use "More Areas" me daal do
@@ -77,6 +87,11 @@ for _, region in Regions.List do
 	for _, zoneId in region.Zones do
 		Regions.ByZone[zoneId] = region
 	end
+end
+
+-- Region poora (har zone dekha + region ke sab stars): ek baar inaam, Tier badhta hai to inaam bhi
+function Regions.RewardOf(region)
+	return { Gems = World.RegionRewardGems * region.Tier, Coins = World.RegionRewardCoins * region.Tier }
 end
 
 function Regions.OfZone(zoneId: string)

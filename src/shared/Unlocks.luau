@@ -29,6 +29,8 @@ Unlocks.List = {
 	{ Id = "ZoneBeach", Name = "Beach Cove", Desc = "Sand, sea and a Pet Fusion Hut.", Minutes = 35, House = 3 },
 	{ Id = "ZoneSnow", Name = "Snow Peak", Desc = "Gear Lodge, Skill Cabin and an ice rink.", Minutes = 45, House = 4 },
 	{ Id = "ZoneTech", Name = "Neon District", Desc = "Mission Center, Decor Studio and Titles Hall.", Minutes = 60, House = 5 },
+	{ Id = "ZoneDesert", Name = "Dune Bazaar", Desc = "A desert market with a Pet Market and spice crates.", Minutes = 80, House = 5 },
+	{ Id = "ZoneCave", Name = "Crystal Cavern", Desc = "A glowing mine with crystal veins and a Crystal Forge.", Minutes = 100, House = 5 },
 }
 
 Unlocks.ById = {}

@@ -95,4 +95,8 @@ text on young players, purchases only through MarketplaceService, receipts handl
 | 42 | change12.ps1 | Jobs Pack (Module 50): 8 new jobs (Fishing, Cooking, Window Washing, Postal, Pet Walking, Taxi, Photo, Treasure), 20 job levels |
 | 43 | change13.ps1 | World Region 2 (Module 51): Beach Cove, Snow Peak, Neon District (second zone row, Z = 330), 7 working buildings, 3 NPCs, 12 stars, data-driven World.Props, new roads |
 | 44 | change14.ps1 | World fix (Module 52): Meadow/Forge hataye (change13 ke Beach/Snow/Neon se takra rahe the), Regions v2 (Southern Frontier = Beach/Snow/Neon, "More Areas" fallback), area banner, fast travel after first visit, region Map, building panels restored |
-| 45 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |
+| 45 | change1.ps1 | World Module R3: Far Lands region (Dune Bazaar + Crystal Cavern), resource nodes, daily errands, 8 secret spots, region completion rewards |
+| 46 | change2.ps1 | World Module R4: Market Day + Meteor Night events (node bonuses, banner) |
+| 47 | change3.ps1 | World Module R5: 4 bus stops that open the World Map |
+| 48 | change4.ps1 | World Module R6: NPC daily gift (Tier x 25 coins) |
+| 49 | - | Ideas: NPC services, zone economy, world events (see WORLD_DESIGN.md), seasonal pass (needs your Robux product IDs), gifting (safety review first) |

@@ -21,6 +21,7 @@ local ZONE_ROW_HEIGHT = 74
 
 -- Building se kholne wale panels. panel nahi diya to us gui ka pehla Frame (MenuBar jaisa).
 local PANELS = {
+	Map = { gui = "HousefullWorld", panel = "WorldPanel" },
 	Bank = { gui = "HousefullBank", panel = "BankPanel" },
 	Facilities = { gui = "HousefullFacilities", panel = "FacilityPanel" },
 	Upgrades = { gui = "HousefullUpgrades", panel = "UpgradePanel" },
@@ -243,6 +244,17 @@ function WorldUI.Init()
 		setEnabled(go, true, Theme.Colors.Good)
 	end
 
+	-- Daily errand (change1, WorldActivities): aaj ka chhota kaam
+	local errandAccent = Color3.fromRGB(255, 205, 90)
+	header("Daily Errand", "A small trip between towns for coins.", errandAccent)
+	local errandRow = makeRow(ROW_HEIGHT, errandAccent)
+	local errandName = label(errandRow, "Today's Errand", 15, Theme.Colors.Text)
+	errandName.Position = UDim2.fromOffset(14, 6)
+	errandName.Size = UDim2.new(1, -24, 0, 20)
+	local errandSub = label(errandRow, "Talk to a townsperson to start.", 12, Theme.Colors.Muted, Theme.Font.Regular)
+	errandSub.Position = UDim2.fromOffset(14, 27)
+	errandSub.Size = UDim2.new(1, -24, 0, 18)
+
 	-- Regions + zones (data Regions.luau / World.luau se)
 	local regionCounts = {} -- [regionId] = count label
 	local zoneRows = {} -- [zoneId] = { zone, sub, hint, go }
@@ -354,7 +366,16 @@ function WorldUI.Init()
 			for _ in state.Zones do
 				zones += 1
 			end
-			stats.Text = `Golden stars: {stars}/{state.TotalStars}    Areas found: {zones}/{#World.Zones}`
+			local secrets = 0
+			if type(state.Secrets) == "table" then
+				for _ in state.Secrets do
+					secrets += 1
+				end
+			end
+			stats.Text = `Stars {stars}/{state.TotalStars}   Areas {zones}/{#World.Zones}   Secrets {secrets}/{state.TotalSecrets or 0}`
+			if type(state.Errand) == "string" then
+				errandSub.Text = state.Errand
+			end
 		else
 			stats.Text = ""
 		end
@@ -535,7 +556,7 @@ function WorldUI.Init()
 		token += 1
 		local mine = token
 		npcName.Text = tostring(d.Name or "")
-		counter.Text = `{d.Index or 1}/{d.Total or 1}`
+		counter.Text = if d.Note then "" else `{d.Index or 1}/{d.Total or 1}`
 		text.Text = d.Text
 		box.Visible = true
 		task.delay(9, function()

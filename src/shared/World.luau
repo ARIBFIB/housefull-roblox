@@ -220,4 +220,155 @@ World.Props = {
 	},
 }
 
+-- [R3] Region 3 "Far Lands" (change1): Dune Bazaar (desert market) + Crystal Cavern (underground mine), teesri row (Z = 470).
+-- Saath me: daily errands, secret spots, resource nodes, region rewards (WorldActivities.luau inhe chalata hai).
+addZone({ Id = "Desert", Name = "Dune Bazaar", Unlock = "ZoneDesert", X = -130, Z = 470, Desc = "Pet Market, spice crates and a sun pyramid.",
+	Ground = Color3.fromRGB(222, 178, 108), Material = Enum.Material.Sandstone })
+addZone({ Id = "Cave", Name = "Crystal Cavern", Unlock = "ZoneCave", X = 0, Z = 470, Desc = "Crystal Forge, gem veins and glowing rock.",
+	Ground = Color3.fromRGB(46, 40, 66), Material = Enum.Material.Slate })
+
+for _, star in ipairs({
+	{ Id = "DS1", Zone = "Desert", Pos = Vector3.new(-174, 2, 432) },
+	{ Id = "DS2", Zone = "Desert", Pos = Vector3.new(-86, 2, 436) },
+	{ Id = "DS3", Zone = "Desert", Pos = Vector3.new(-176, 2, 514) },
+	{ Id = "DS4", Zone = "Desert", Pos = Vector3.new(-130, 2, 476) },
+	{ Id = "CV1", Zone = "Cave", Pos = Vector3.new(-40, 2, 436) },
+	{ Id = "CV2", Zone = "Cave", Pos = Vector3.new(40, 2, 436) },
+	{ Id = "CV3", Zone = "Cave", Pos = Vector3.new(-40, 2, 512) },
+	{ Id = "CV4", Zone = "Cave", Pos = Vector3.new(40, 2, 512) },
+}) do
+	table.insert(World.Stars, star)
+	World.StarById[star.Id] = star
+end
+
+for _, npc in ipairs({
+	{
+		Id = "Zahra", Name = "Trader Zahra", Zone = "Desert", X = -130, Z = 436,
+		Shirt = Color3.fromRGB(220, 120, 60),
+		Lines = {
+			"Welcome to Dune Bazaar! The finest pets in the whole desert.",
+			"The Pet Market is open to everyone. Pets boost your coins, so collect them!",
+			"Spice crates refill after a short wait. Come back and collect again.",
+			"Secrets sleep under the sand. Walk close to the sparkles to wake them.",
+		},
+	},
+	{
+		Id = "Quartz", Name = "Miner Quartz", Zone = "Cave", X = 0, Z = 436,
+		Shirt = Color3.fromRGB(120, 80, 200),
+		Lines = {
+			"Careful, the Crystal Cavern glows. Mind your step!",
+			"Crystal veins pay coins. The rare gem vein pays a gem but needs a long rest.",
+			"The Crystal Forge opens your Facilities, just like Workshop Row.",
+			"Visit every area and find every star in a region for a big bonus.",
+		},
+	},
+}) do
+	table.insert(World.Npcs, npc)
+	World.NpcById[npc.Id] = npc
+end
+
+-- Resource nodes: ProximityPrompt se, server par cooldown. Coins "earned" hain (multiplier lagta hai), Gems seedhe.
+World.NodeKinds = {
+	Spice = { Name = "Spice Crate", Action = "Collect", Color = D(230, 130, 50), Mat = M.WoodPlanks, Coins = 60, Gems = 0, Cooldown = 90 },
+	Crystal = { Name = "Crystal Vein", Action = "Mine", Color = D(110, 200, 255), Mat = M.Neon, Round = true, Coins = 120, Gems = 0, Cooldown = 120 },
+	Gem = { Name = "Rare Gem Vein", Action = "Mine", Color = D(255, 90, 200), Mat = M.Neon, Round = true, Coins = 0, Gems = 1, Cooldown = 900 },
+}
+World.Nodes = {
+	{ Id = "N_D1", Zone = "Desert", Kind = "Spice", X = -170, Z = 462 },
+	{ Id = "N_D2", Zone = "Desert", Kind = "Spice", X = -92, Z = 468 },
+	{ Id = "N_D3", Zone = "Desert", Kind = "Spice", X = -104, Z = 492 },
+	{ Id = "N_C1", Zone = "Cave", Kind = "Crystal", X = -30, Z = 480 },
+	{ Id = "N_C2", Zone = "Cave", Kind = "Crystal", X = 30, Z = 480 },
+	{ Id = "N_C3", Zone = "Cave", Kind = "Crystal", X = -22, Z = 506 },
+	{ Id = "N_C4", Zone = "Cave", Kind = "Crystal", X = 22, Z = 506 },
+	{ Id = "N_G1", Zone = "Cave", Kind = "Gem", X = 0, Z = 498 },
+}
+
+-- Secret spots: chhupi jagah, paas jaane par ek baar inaam. Pos pe halki sparkle dikhti hai.
+World.Secrets = {
+	{ Id = "SE_Market", Zone = "Market", Name = "Cellar Door", Pos = Vector3.new(-84, 2, 232), Coins = 100 },
+	{ Id = "SE_Park", Zone = "Park", Name = "Whispering Bench", Pos = Vector3.new(-46, 2, 214), Coins = 100 },
+	{ Id = "SE_Workshop", Zone = "Workshop", Name = "Gear Graveyard", Pos = Vector3.new(172, 2, 190), Coins = 100 },
+	{ Id = "SE_Beach", Zone = "Beach", Name = "Hidden Cove", Pos = Vector3.new(-176, 2, 330), Coins = 150 },
+	{ Id = "SE_Snow", Zone = "Snow", Name = "Ice Cave Mouth", Pos = Vector3.new(46, 2, 330), Coins = 150 },
+	{ Id = "SE_Tech", Zone = "Tech", Name = "Server Closet", Pos = Vector3.new(98, 2, 346), Coins = 150 },
+	{ Id = "SE_Desert", Zone = "Desert", Name = "Buried Tomb", Pos = Vector3.new(-96, 2, 516), Coins = 250, Gems = 1 },
+	{ Id = "SE_Cave", Zone = "Cave", Name = "Dragon Gem", Pos = Vector3.new(0, 2, 512), Coins = 250, Gems = 2 },
+}
+World.SecretById = {}
+for _, secret in World.Secrets do
+	World.SecretById[secret.Id] = secret
+end
+
+-- Daily errand: ek NPC se saaman lo, doosre NPC ko do. Dono zones khule hon to hi aaj ka kaam banta hai.
+World.Errands = {
+	{ Id = "E1", From = "Mina", To = "Sam", Item = "a basket of guavas", Coins = 150 },
+	{ Id = "E2", From = "Sam", To = "Gus", Item = "a jar of pond water", Coins = 150 },
+	{ Id = "E3", From = "Gus", To = "Mina", Item = "a shiny spare gear", Coins = 150 },
+	{ Id = "E4", From = "Coral", To = "Frost", Item = "a pearl necklace", Coins = 300, Gems = 1 },
+	{ Id = "E5", From = "Frost", To = "Volt", Item = "a frozen circuit board", Coins = 300, Gems = 1 },
+	{ Id = "E6", From = "Volt", To = "Coral", Item = "a glowing battery", Coins = 300, Gems = 1 },
+	{ Id = "E7", From = "Zahra", To = "Mina", Item = "a bag of desert spices", Coins = 500, Gems = 1 },
+	{ Id = "E8", From = "Quartz", To = "Gus", Item = "a raw crystal", Coins = 500, Gems = 1 },
+	{ Id = "E9", From = "Mina", To = "Zahra", Item = "a crate of fresh guavas", Coins = 500, Gems = 1 },
+	{ Id = "E10", From = "Gus", To = "Quartz", Item = "a sturdy drill bit", Coins = 500, Gems = 1 },
+}
+World.ErrandById = {}
+for _, errand in World.Errands do
+	World.ErrandById[errand.Id] = errand
+end
+
+-- Region complete (har zone dekha + region ke sab stars): Tier x ye inaam, ek baar
+World.RegionRewardGems = 5
+World.RegionRewardCoins = 1000
+
+World.Props.Desert = {
+	{ T = "building", X = -160, Z = 448, W = 16, H = 8, D = 12, Color = D(232, 150, 90), Mat = M.Sandstone, Roof = D(170, 60, 60),
+		Label = "Pet Market", Feature = "Pets", Panel = "Pets", Action = "Open Pets" },
+	{ T = "building", X = -100, Z = 448, W = 12, H = 7, D = 10, Color = D(200, 160, 110), Mat = M.Fabric, Roof = D(240, 220, 160),
+		Label = "Caravan Rest" },
+	{ T = "box", Name = "PyramidBase", X = -130, Z = 500, W = 32, H = 8, D = 32, Color = D(214, 176, 104), Mat = M.Sandstone, Label = "Sun Pyramid" },
+	{ T = "box", Name = "PyramidMid", X = -130, Z = 500, W = 24, H = 8, D = 24, Color = D(222, 186, 112), Mat = M.Sandstone, Raise = 8 },
+	{ T = "box", Name = "PyramidTop", X = -130, Z = 500, W = 16, H = 8, D = 16, Color = D(230, 196, 122), Mat = M.Sandstone, Raise = 16 },
+	{ T = "box", Name = "PyramidCap", X = -130, Z = 500, W = 8, H = 6, D = 8, Color = D(255, 215, 90), Mat = M.Neon, Raise = 24 },
+	{ T = "cyl", Name = "OasisWater", X = -165, Z = 500, Dia = 20, H = 0.4, Color = D(70, 175, 225), Mat = M.Glass, Label = "Oasis" },
+	{ T = "box", Name = "Dune", X = -100, Z = 505, W = 24, H = 2.5, D = 16, Color = D(235, 196, 128), Mat = M.Sand },
+	{ T = "cyl", Name = "Cactus", X = -100, Z = 478, Dia = 1.8, H = 6, Color = D(70, 140, 75), Mat = M.Grass },
+	{ T = "cyl", Name = "CactusArm", X = -98.4, Z = 478, Dia = 1.2, H = 3, Y = 4.2, Color = D(70, 140, 75), Mat = M.Grass },
+	{ T = "cyl", Name = "Cactus", X = -176, Z = 480, Dia = 1.8, H = 5, Color = D(70, 140, 75), Mat = M.Grass },
+	{ T = "palm", X = -176, Z = 490 }, { T = "palm", X = -154, Z = 512 }, { T = "palm", X = -174, Z = 514 },
+	{ T = "palm", X = -100, Z = 490 }, { T = "palm", X = -92, Z = 462 },
+	{ T = "box", Name = "StallCounter", X = -130, Z = 452, W = 9, H = 3, D = 3, Color = D(150, 110, 75), Mat = M.WoodPlanks, Label = "Spice Stall" },
+	{ T = "box", Name = "StallAwning", X = -130, Z = 452, W = 10.5, H = 0.5, D = 5, Color = D(235, 90, 60), Mat = M.Fabric, Raise = 6.5 },
+}
+
+World.Props.Cave = {
+	{ T = "box", Name = "CaveWallBack", X = 0, Z = 518, W = 100, H = 16, D = 4, Color = D(60, 54, 84), Mat = M.Slate },
+	{ T = "box", Name = "CaveWallL", X = -48, Z = 470, W = 4, H = 16, D = 100, Color = D(60, 54, 84), Mat = M.Slate },
+	{ T = "box", Name = "CaveWallR", X = 48, Z = 470, W = 4, H = 16, D = 100, Color = D(60, 54, 84), Mat = M.Slate },
+	{ T = "building", X = 0, Z = 448, W = 18, H = 10, D = 12, Color = D(70, 60, 110), Mat = M.Metal, Roof = D(160, 90, 255),
+		Label = "Crystal Forge", Feature = "Facilities", Panel = "Facilities", Action = "Open Facilities" },
+	{ T = "box", Name = "GreatCrystal", X = 0, Z = 478, W = 5, H = 20, D = 5, Color = D(150, 110, 255), Mat = M.Neon, Label = "Great Crystal" },
+	{ T = "box", Name = "Crystal", X = -30, Z = 455, W = 3, H = 12, D = 3, Color = D(80, 210, 255), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = -26, Z = 458, W = 2, H = 8, D = 2, Color = D(255, 90, 200), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = 30, Z = 455, W = 3, H = 14, D = 3, Color = D(160, 110, 255), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = 34, Z = 458, W = 2, H = 9, D = 2, Color = D(80, 210, 255), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = -38, Z = 498, W = 3, H = 16, D = 3, Color = D(160, 110, 255), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = 38, Z = 500, W = 3, H = 11, D = 3, Color = D(255, 90, 200), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = -12, Z = 514, W = 2, H = 9, D = 2, Color = D(80, 210, 255), Mat = M.Neon },
+	{ T = "box", Name = "Crystal", X = 14, Z = 514, W = 3, H = 13, D = 3, Color = D(255, 90, 200), Mat = M.Neon },
+	{ T = "lamp", X = -40, Z = 444, Color = D(160, 110, 255) }, { T = "lamp", X = 40, Z = 444, Color = D(80, 210, 255) },
+	{ T = "lamp", X = -40, Z = 490, Color = D(80, 210, 255) }, { T = "lamp", X = 40, Z = 490, Color = D(160, 110, 255) },
+	{ T = "box", Name = "Rail", X = -14, Z = 480, W = 1.2, H = 0.2, D = 60, Color = D(90, 90, 100), Mat = M.Metal },
+	{ T = "box", Name = "MineCart", X = -14, Z = 466, W = 4, H = 2.5, D = 3, Color = D(150, 90, 60), Mat = M.Metal, Label = "Mine Cart" },
+}
+
+-- [R5] Bus stops (change3): sadak ke kinare, E dabao to World Map khulta hai (fast travel wahin se)
+World.BusStops = {
+	{ Id = "BS_Town", Name = "Town Bus Stop", X = 10, Z = 100 },
+	{ Id = "BS_Row1", Name = "Outskirts Bus Stop", X = 76, Z = 120 },
+	{ Id = "BS_Row2", Name = "Frontier Bus Stop", X = 76, Z = 254 },
+	{ Id = "BS_Row3", Name = "Far Lands Bus Stop", X = 76, Z = 394 },
+}
+
 return World

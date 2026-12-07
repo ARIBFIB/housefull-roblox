@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local World = require(ReplicatedStorage.Shared.World)
 local UnlockService = require(script.Parent.UnlockService)
 local WorldExpansion = require(script.Parent.WorldExpansion)
+local WorldActivities = require(script.Parent.WorldActivities)
 
 local WorldService = {}
 
@@ -49,7 +50,7 @@ local function record(player: Player)
 		data.World = {}
 	end
 	local w = data.World
-	for _, key in { "Zones", "Stars", "Talked" } do
+	for _, key in { "Zones", "Stars", "Talked", "Secrets", "Regions" } do
 		if type(w[key]) ~= "table" then
 			w[key] = {}
 		end
@@ -85,11 +86,13 @@ local function push(player: Player)
 	if not w then
 		return
 	end
-	remotes.WorldState:FireClient(player, {
+	local state = {
 		Zones = table.clone(w.Zones),
 		Stars = table.clone(w.Stars),
 		TotalStars = #World.Stars,
-	})
+	}
+	WorldActivities.AddState(player, w, state)
+	remotes.WorldState:FireClient(player, state)
 end
 
 -- ---------------------------------------------------------------
@@ -171,6 +174,14 @@ local function onTalk(player: Player, npc)
 	end
 	local w = record(player)
 	if not w then
+		return
+	end
+	-- change1: daily errand (shuru / poora) ho to wahi bolo, normal kahani agli baar
+	local note = WorldActivities.OnTalk(player, npc, w)
+	if note then
+		remotes.WorldDialogue:FireClient(player, { Name = npc.Name, Text = note, Note = true })
+		push(player)
+		save(player)
 		return
 	end
 	talkIndex[player] = talkIndex[player] or {}
@@ -419,9 +430,14 @@ local function buildRoads(world: Instance)
 	-- change13: doosri row (Z = 330) tak sadak
 	strip("LinkRoad", Vector3.new(10, 0.3, 134), 65, 195)
 	strip("CrossRoad2", Vector3.new(270, 0.3, 10), 0, 262)
+	-- change1: teesri row (Z = 470) tak sadak
+	strip("LinkRoad2", Vector3.new(10, 0.3, 140), 65, 332)
+	strip("CrossRoad3", Vector3.new(270, 0.3, 10), 0, 402)
 	for _, zone in World.Zones do
-		if zone.Z >= 250 then
+		if zone.Z >= 250 and zone.Z < 400 then
 			strip("Connector_" .. zone.Id, Vector3.new(10, 0.3, 16), zone.X, 272)
+		elseif zone.Z >= 400 then
+			strip("Connector_" .. zone.Id, Vector3.new(10, 0.3, 16), zone.X, 412)
 		end
 	end
 
@@ -564,6 +580,16 @@ function WorldService.Init(dataService, plotService)
 		end
 	end
 
+	WorldActivities.Init({
+		DataService = DataService,
+		UnlockService = UnlockService,
+		Notify = notify,
+		Save = save,
+		Push = push,
+		Record = record,
+		Kit = { make = make, billboard = billboard, addPrompt = addPrompt, openPanelFor = openPanelFor, GY = GY },
+	})
+
 	-- Duniya banao
 	local world = Instance.new("Folder")
 	world.Name = "World"
@@ -573,6 +599,7 @@ function WorldService.Init(dataService, plotService)
 		buildZone(world, zone)
 	end
 	buildStars(world)
+	WorldActivities.Build(world)
 
 	remotes.WorldAction.OnServerEvent:Connect(onAction)
 	remotes.WorldRequest.OnServerEvent:Connect(function(player)
@@ -588,6 +615,7 @@ function WorldService.Init(dataService, plotService)
 		lastGo[player] = nil
 		lastWarn[player] = nil
 		talkIndex[player] = nil
+		WorldActivities.PlayerLeft(player)
 	end)
 
 	-- Har 0.5 sec: zone + star check
@@ -602,6 +630,7 @@ function WorldService.Init(dataService, plotService)
 				if w then
 					local pos = root.Position
 					checkStars(player, w, pos)
+					WorldActivities.Tick(player, w, pos, tick)
 					WorldExpansion.UpdateArea(player, pos)
 					if tick % 2 == 0 then
 						checkZones(player, w, pos)
