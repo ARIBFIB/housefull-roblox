@@ -67,4 +67,15 @@ Animations.Notify = {
 	{ "^Job level up", "Sparkle" },
 }
 
+-- change2: animation pass 2 (dust, work pose, regions, weather, equip visuals)
+Animations.Ids.Work = "" -- Mining / chopping / job swing. "" = built-in pose
+Animations.Poses.Work = 0.55
+
+Animations.Dust = { Enabled = true, RunSpeed = 15, StepGap = 0.3, StepPuff = 1, JumpPuff = 4, LandPuff = 6, LandMin = 24 }
+Animations.Region = { CullDistance = 220, LightDistance = 110, AreaFov = 3 } -- AreaFov: naye area me FOV itna failta hai (degrees)
+Animations.Ambience = { SnowRate = 70, SandRate = 22, MoteRate = 16, SparkRate = 18 } -- zone ke hisaab se mausam (particles/sec)
+Animations.Equip = { Visuals = true } -- false = gear character par nahi dikhega
+
+Animations.Building = { Enabled = true, DoorAngle = 1.3, DoorHold = 1.4, RoofLift = 0.6, LightDistance = 110 } -- imarat: darwaza / chhat / raat ki roshni
+
 return Animations

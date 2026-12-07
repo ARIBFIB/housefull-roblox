@@ -174,20 +174,22 @@ local function update(dt: number)
 	local wr = weightOf("Pickup")
 	local wi = weightOf("Interact")
 	local ww = weightOf("Wave")
+	local wk = weightOf("Work")
+	local swing = math.abs(math.sin(t * 12)) -- Work: kaam ka jhoola
 	local hop = wc * 0.45 * math.abs(math.sin(t * 9))
 
 	-- Body
 	local rootOffset = CFrame.new(0, hop - landKick * cfg.LandDip, 0)
 	local waistOffset = CFrame.new(0, breath * 4, 0)
-		* CFrame.Angles(-s.Lean + breath - landKick * 0.25 - wr * 0.12 - wi * 0.1, 0, s.Bank)
-	local neckOffset = CFrame.Angles(s.Lean * 0.7 - breath * 0.6 + landKick * 0.15 + wr * 0.12 + wi * 0.1, 0, -s.Bank * 0.6)
+		* CFrame.Angles(-s.Lean + breath - landKick * 0.25 - wr * 0.12 - wi * 0.1 - wk * 0.22 * swing, 0, s.Bank)
+	local neckOffset = CFrame.Angles(s.Lean * 0.7 - breath * 0.6 + landKick * 0.15 + wr * 0.12 + wi * 0.1 + wk * 0.1 * swing, 0, -s.Bank * 0.6)
 
 	-- Arms: Z = bahar / upar, X = aage
 	local sway = breath * 1.5
 	local right = s.Air * 0.5 + sway + wc * (2.55 + 0.25 * math.sin(t * 14)) + ww * (2.3 + 0.3 * math.sin(t * 11))
 	local left = s.Air * 0.5 - sway + wc * (2.55 + 0.25 * math.sin(t * 14 + 1))
-	local reachRight = wr * 1.1 + wi * 0.9
-	local reachLeft = wi * 0.9
+	local reachRight = wr * 1.1 + wi * 0.9 + wk * (0.2 + 2.0 * swing)
+	local reachLeft = wi * 0.9 + wk * (0.1 + 1.2 * swing)
 
 	joints.Root.Motor.C0 = joints.Root.C0 * rootOffset
 	joints.Waist.Motor.C0 = joints.Waist.C0 * waistOffset
