@@ -371,4 +371,68 @@ World.BusStops = {
 	{ Id = "BS_Row3", Name = "Far Lands Bus Stop", X = 76, Z = 394 },
 }
 
+-- change59: nature props (bush / rock / flower). Walk-through jhaadi + phool, pond ke kinare patthar.
+local function addProps(zoneId, list)
+	World.Props[zoneId] = World.Props[zoneId] or {}
+	for _, p in list do
+		table.insert(World.Props[zoneId], p)
+	end
+end
+
+local PINK, YELLOW, WHITE, RED = D(255, 120, 160), D(255, 210, 70), D(245, 245, 250), D(235, 75, 75)
+
+addProps("Park", {
+	{ T = "bush", X = -44, Z = 186 }, { T = "bush", X = 44, Z = 214, S = 1.2 }, { T = "bush", X = -22, Z = 238 }, { T = "bush", X = 28, Z = 222 },
+	{ T = "rock", X = -20, Z = 176, Rot = 20 }, { T = "rock", X = 19, Z = 206, Rot = 70, S = 1.3 }, { T = "rock", X = 8, Z = 172, Rot = 140, S = 0.8 },
+	{ T = "flower", X = -28, Z = 165, Color = PINK }, { T = "flower", X = -26.5, Z = 166.5, Color = YELLOW }, { T = "flower", X = -29.5, Z = 166.5, Color = WHITE },
+	{ T = "flower", X = 26, Z = 168, Color = YELLOW }, { T = "flower", X = 27.5, Z = 169.5, Color = RED }, { T = "flower", X = 24.5, Z = 169.5, Color = PINK },
+	{ T = "flower", X = -26, Z = 224, Color = RED }, { T = "flower", X = -24.5, Z = 225.5, Color = WHITE }, { T = "flower", X = -27.5, Z = 225.5, Color = YELLOW },
+	{ T = "flower", X = 24, Z = 236, Color = PINK }, { T = "flower", X = 25.5, Z = 237.5, Color = WHITE }, { T = "flower", X = 22.5, Z = 237.5, Color = RED },
+})
+
+addProps("Market", {
+	{ T = "bush", X = -90, Z = 160 }, { T = "bush", X = -170, Z = 196 }, { T = "bush", X = -170, Z = 240 }, { T = "bush", X = -90, Z = 238, S = 1.1 },
+	{ T = "flower", X = -146, Z = 184, Color = RED }, { T = "flower", X = -144.5, Z = 185.5, Color = YELLOW }, { T = "flower", X = -147.5, Z = 185.5, Color = PINK },
+	{ T = "flower", X = -114, Z = 196, Color = YELLOW }, { T = "flower", X = -112.5, Z = 197.5, Color = WHITE }, { T = "flower", X = -115.5, Z = 197.5, Color = RED },
+})
+
+-- change60: baaki zones ke nature + detail props. Positions pehle se bani imaratein / stars / NPC se door check ki hain.
+local LAMP_WARM, LAMP_ICE = D(255, 220, 120), D(160, 210, 255)
+local SCRAP, ICEROCK, METAL = D(110, 108, 112), D(150, 160, 180), D(70, 75, 95)
+local SNOWBUSH, TECHBUSH = D(190, 215, 200), D(40, 110, 90)
+local NEON_C, NEON_P = D(60, 230, 255), D(255, 70, 190)
+
+addProps("Workshop", {
+	{ T = "rock", X = 90, Z = 200, Rot = 30, Color = SCRAP }, { T = "rock", X = 170, Z = 215, Rot = 100, S = 1.2, Color = SCRAP },
+	{ T = "rock", X = 120, Z = 150, Rot = 60, S = 0.9, Color = SCRAP }, { T = "rock", X = 142, Z = 150, Rot = 150, Color = SCRAP },
+	{ T = "bush", X = 88, Z = 170 }, { T = "bush", X = 172, Z = 170 }, { T = "bush", X = 95, Z = 232 }, { T = "bush", X = 165, Z = 236, S = 1.1 },
+	{ T = "lamp", X = 105, Z = 200, Color = LAMP_WARM }, { T = "lamp", X = 155, Z = 200, Color = LAMP_WARM },
+})
+
+addProps("Beach", {
+	{ T = "rock", X = -165, Z = 340, Rot = 40, S = 1.2, Color = D(170, 160, 140) }, { T = "rock", X = -112, Z = 345, Rot = 110, Color = D(170, 160, 140) },
+	{ T = "rock", X = -88, Z = 366, Rot = 10, S = 0.9, Color = D(170, 160, 140) },
+	{ T = "bush", X = -176, Z = 312 }, { T = "bush", X = -84, Z = 300 }, { T = "bush", X = -84, Z = 340 }, { T = "bush", X = -118, Z = 298 },
+	{ T = "flower", X = -150, Z = 330, Color = PINK }, { T = "flower", X = -148.5, Z = 331.5, Color = YELLOW }, { T = "flower", X = -151.5, Z = 331.5, Color = WHITE },
+	{ T = "flower", X = -110, Z = 332, Color = RED }, { T = "flower", X = -108.5, Z = 333.5, Color = YELLOW }, { T = "flower", X = -111.5, Z = 333.5, Color = PINK },
+	{ T = "flower", X = -134, Z = 322, Color = WHITE },
+})
+
+addProps("Snow", {
+	{ T = "rock", X = -24, Z = 350, Rot = 20, Color = ICEROCK }, { T = "rock", X = 24, Z = 336, Rot = 80, S = 1.2, Color = ICEROCK },
+	{ T = "rock", X = -44, Z = 330, Rot = 130, S = 0.9, Color = ICEROCK }, { T = "rock", X = 30, Z = 368, Rot = 50, Color = ICEROCK },
+	{ T = "bush", X = -8, Z = 314, Color = SNOWBUSH }, { T = "bush", X = 10, Z = 314, Color = SNOWBUSH },
+	{ T = "bush", X = -44, Z = 360, Color = SNOWBUSH }, { T = "bush", X = 44, Z = 356, Color = SNOWBUSH, S = 1.1 },
+	{ T = "lamp", X = -14, Z = 330, Color = LAMP_ICE }, { T = "lamp", X = 14, Z = 330, Color = LAMP_ICE },
+})
+
+addProps("Tech", {
+	{ T = "rock", X = 120, Z = 300, Rot = 25, Color = METAL }, { T = "rock", X = 142, Z = 304, Rot = 95, S = 0.9, Color = METAL },
+	{ T = "rock", X = 86, Z = 348, Rot = 160, S = 1.1, Color = METAL },
+	{ T = "bush", X = 86, Z = 320, Color = TECHBUSH }, { T = "bush", X = 174, Z = 320, Color = TECHBUSH },
+	{ T = "bush", X = 110, Z = 362, Color = TECHBUSH }, { T = "bush", X = 150, Z = 362, Color = TECHBUSH },
+	{ T = "flower", X = 112, Z = 336, Color = NEON_C }, { T = "flower", X = 113.5, Z = 337.5, Color = NEON_P }, { T = "flower", X = 110.5, Z = 337.5, Color = NEON_C },
+	{ T = "flower", X = 148, Z = 336, Color = NEON_P }, { T = "flower", X = 149.5, Z = 337.5, Color = NEON_C }, { T = "flower", X = 146.5, Z = 337.5, Color = NEON_P },
+})
+
 return World

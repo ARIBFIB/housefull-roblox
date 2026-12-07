@@ -355,6 +355,25 @@ local function buildProps(zoneModel: Instance, zone)
 				make(zoneModel, "PineTier", Vector3.new(t[1], t[2], t[1]), CFrame.new(p.X, GY + t[3], p.Z) * CFrame.Angles(0, math.pi / 4, 0), Color3.fromRGB(35, 105, 70), Enum.Material.Grass)
 			end
 			make(zoneModel, "PineSnow", Vector3.new(2.2, 1, 2.2), Vector3.new(p.X, GY + 12, p.Z), Color3.fromRGB(250, 252, 255), Enum.Material.Snow)
+		elseif kind == "bush" then
+			-- change59: jhaadi (2 gol hisse). Walk-through, collide nahi karti
+			local s = p.S or 1
+			local col = p.Color or Color3.fromRGB(55, 125, 65)
+			local main = make(zoneModel, "Bush", Vector3.new(4 * s, 3 * s, 4 * s), Vector3.new(p.X, GY + 1.3 * s, p.Z), col, Enum.Material.Grass, Enum.PartType.Ball)
+			main.CanCollide = false
+			local side = make(zoneModel, "BushSide", Vector3.new(2.6 * s, 2.2 * s, 2.6 * s), Vector3.new(p.X + 1.7 * s, GY + 0.9 * s, p.Z + 0.6 * s), col:Lerp(Color3.new(1, 1, 1), 0.08), Enum.Material.Grass, Enum.PartType.Ball)
+			side.CanCollide = false
+		elseif kind == "rock" then
+			-- change59: patthar (thoda tedha). Collide karta hai
+			local s = p.S or 1
+			make(zoneModel, "Rock", Vector3.new(3 * s, 2 * s, 2.6 * s), CFrame.new(p.X, GY + 0.8 * s, p.Z) * CFrame.Angles(0, math.rad(p.Rot or 0), math.rad(6)), p.Color or Color3.fromRGB(125, 125, 132), Enum.Material.Slate)
+		elseif kind == "flower" then
+			-- change59: phool (tana + sar). Walk-through
+			local s = p.S or 1
+			local stem = vcyl(zoneModel, "FlowerStem", 0.25, 1.6 * s, p.X, GY + 0.8 * s, p.Z, Color3.fromRGB(60, 140, 70), Enum.Material.Grass)
+			stem.CanCollide = false
+			local head = make(zoneModel, "FlowerHead", Vector3.new(1.1 * s, 1.1 * s, 1.1 * s), Vector3.new(p.X, GY + 1.8 * s, p.Z), p.Color or Color3.fromRGB(255, 120, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			head.CanCollide = false
 		elseif kind == "lamp" then
 			vcyl(zoneModel, "LampPole", 0.6, 8, p.X, GY + 4, p.Z, Color3.fromRGB(30, 32, 44), Enum.Material.Metal)
 			local bulb = make(zoneModel, "LampBulb", Vector3.new(1.8, 1.8, 1.8), Vector3.new(p.X, GY + 8.6, p.Z), p.Color, Enum.Material.Neon, Enum.PartType.Ball)
